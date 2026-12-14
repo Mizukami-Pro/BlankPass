@@ -23,7 +23,7 @@
 
 - `:app:testDebugUnitTest`：5 个测试通过。
 - `:app:assembleDebug` / `:app:assembleRelease`：通过。
-- `:app:lintDebug`：0 errors，16 warnings。
+- `:app:lintDebug`：0 errors，14 warnings。
 - 中文 / English UI、作者链接和新图标已在 Android 8.1 模拟器验证。
 - Hook 行为沿用 1.0.0 在 Xiaomi 13 / Android 17 / LSPosed 2.2.1 的真机验收。
 - APK 使用专用 release keystore 签名（证书 SHA-256：`554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`）。
@@ -51,7 +51,7 @@
 
 - `:app:testDebugUnitTest`: 5 tests passed.
 - `:app:assembleDebug` / `:app:assembleRelease`: passed.
-- `:app:lintDebug`: 0 errors, 16 warnings.
+- `:app:lintDebug`: 0 errors, 14 warnings.
 - Chinese / English UI, author links, and the new icon were verified on an Android 8.1 emulator.
 - Hook behavior carries forward from the 1.0.0 real-device verification on Xiaomi 13 / Android 17 / LSPosed 2.2.1.
 - The APK is signed with a dedicated release keystore (certificate SHA-256: `554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`).

@@ -3,7 +3,6 @@
     <application>
         <activity
             android:name=".ui.DemoMainActivity"
-            android:exported="true"
-            android:screenOrientation="portrait" />
+            android:exported="true" />
     </application>
 </manifest>
