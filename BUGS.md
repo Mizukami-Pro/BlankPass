@@ -1,0 +1,23 @@
+# BUG 记录
+
+| 序号 | 严重等级 | 发现时间 | BUG 名称 | 现象 | 复现步骤 | 根因 | 当前状态 |
+|---|---|---|---|---|---|---|---|
+| BUG-001 | 中 | 2026-12-13 | 中文路径导致 AGP 配置失败 | `:app:tasks` 在配置阶段报 “project path contains non-ASCII characters” | 在 `D:\空白通行证` 运行 `.\gradlew.bat :app:tasks` | AGP 9.5.1 默认启用 Windows 非 ASCII 路径检查 | 已修复：增加 `android.overridePathCheck=true`，后续构建通过 |
+| BUG-002 | 低 | 2026-12-13 | Gradle 属性行被拼接 | `android.nonTransitiveRClass=true` 与 `android.overridePathCheck=true` 连成一行 | 修复 BUG-001 后检查 `gradle.properties` | 使用 `Add-Content` 时原文件末尾无换行 | 已修复：完整重写文件并确认每行独立 |
+| BUG-003 | 中 | 2026-12-13 | Compose Preview 任务配置失败 | `:app:tasks` 报 Compose Preview 需要 Android resources | 配置完工程后运行 `.\gradlew.bat :app:tasks` | 单元测试默认未包含 Android resources | 已修复：`testOptions.unitTests.isIncludeAndroidResources=true` |
+| BUG-004 | 中 | 2026-12-13 | Release Compose Preview 任务阻塞配置 | release 变体未启用单元测试，Compose Preview 无法生成资源 APK | 修复 BUG-003 后再次运行 `:app:tasks` | AGP 9.5 的 Kotlin DSL 未公开 release 变体的 `setEnableUnitTest` 方法 | 已修复：在 `beforeVariants` 中通过反射调用 AGP 已提供的 `setEnableUnitTest(true)`，配置与 release 构建均通过 |
+| BUG-005 | 中 | 2026-12-13 | 缺少 Android SDK 路径 | `:app:testDebugUnitTest` 报 SDK location not found | 首次运行单元测试 | 工程尚无 `local.properties` 且环境未注入 `ANDROID_HOME` | 已修复：写入本机已确认的 `D:/Android SDK` |
+| BUG-006 | 低 | 2026-12-13 | local.properties 路径转义错误 | SDK 被解析为不存在的路径 | 首次写入 `sdk.dir` 后运行测试 | Windows Properties 路径中的反斜杠转义写法错误 | 已修复：改用正斜杠 `sdk.dir=D:/Android SDK` |
+| BUG-007 | 高 | 2026-12-13 | Compose 依赖要求更高 compileSdk | AAR metadata 要求至少 android-37.1 | 首次编译单元测试 | Compose BOM 2026.12.00 的依赖要求 compileSdkMinor=2 | 已修复：设置 `compileSdk=37`、`compileSdkMinor=2` |
+| BUG-008 | 中 | 2026-12-13 | OAID 辅助类名被 Kotlin 插值 | 编译报 `Unresolved reference Companion` | 编译 Hook 层 | `$Companion` 被当作 Kotlin 字符串模板变量 | 已修复：转义为 `\$Companion` |
+| BUG-009 | 中 | 2026-12-13 | 首页文案三元表达式缺少分支 | 编译报 `'if' must have both main and 'else' branches` | 首次编译 Compose UI | “保护已暂停”状态只设置了条件值，没有 else 文案 | 已修复：补齐暂停状态文案 |
+| BUG-010 | 高 | 2026-12-13 | 设置页括号闭合错误 | `LazyColumn` 被提前关闭，后续 `item` 全部报 unresolved | 首次编译 Compose UI | 拼接文件时多写了一个右花括号 | 已修复：删除多余括号并重新编译通过 |
+| BUG-011 | 中 | 2026-12-13 | 新 BottomSheet API 缺少初始值 | `rememberBottomSheetState()` 报缺少 `initialValue` | Material 3 1.5 API 替换后编译 | 新 API 要求显式指定初始 Sheet 状态 | 已修复：使用 `SheetValue.Hidden` 初始化 |
+| BUG-012 | 高 | 2026-12-13 | Android 17 上 Build 静态 final 字段无法写入 | 真机测试中 `Build.MANUFACTURER/MODEL/RELEASE/SDK_INT/FINGERPRINT` 等仍为真实值；日志报 `sun.misc.Unsafe.staticFieldBase` 不存在，随后 `Field.set` 抛出 `Cannot set public static final field` | 将 `com.blankpass.testtarget` 加入作用域，重启目标应用并读取 Build 字段 | Android 17 的 `sun.misc.Unsafe` 不再暴露 `staticFieldBase/staticFieldOffset`，且反射写入 public static final 字段被拒绝 | 已修复：改为从 `sun.misc.Unsafe.theInternalUnsafe` 取得 `jdk.internal.misc.Unsafe`，使用其 `staticFieldBase/staticFieldOffset/putReference/putInt` 写入；保留清理 `Field.accessFlags` 的兼容回退。Release 真机复测通过 |
+| BUG-013 | 高 | 2026-12-13 | SystemProperties Hook 未生效 | 目标应用通过 `android.os.SystemProperties.get("ro.product.model")` 仍读到真实值 | 在测试应用读取 `ro.product.model`、`ro.build.version.release`、`ro.build.version.sdk` | 仅 Hook 公开方法且未先 deoptimize；部分 Android 17 访问路径进入 native getter | 已修复：使用 boot classloader 加载 `SystemProperties`，先 `deoptimize`，同时 Hook `get/native_get`、`getInt/native_get_int`、`getLong/native_get_long`。真机复测 `ro.build.version.release`/`sdk`/`fingerprint` 均返回虚拟模板值 |
+| BUG-014 | 中 | 2026-12-13 | OAID 抽象接口方法 Hook 失败 | 日志出现 `Cannot hook abstract methods: com.bun.miitmdid.interfaces.IIdentifier#getOAID()`，虽然 MSA 代理已成功返回虚拟 OAID | 启动带 MSA 假 SDK 的测试应用 | 对 interface 的 abstract 方法直接安装 Hook | 已修复：安装前跳过 `Modifier.isAbstract` 方法；MSA `MdidSdkHelper.InitSdk` 动态代理路径保留。真机 OAID 复测通过且不再出现抽象方法错误 |
+| BUG-015 | 低 | 2026-12-14 | Lint 报 HiddenApiBypass 最低 API 错误 | `addHiddenApiExemptions` 被 lint 标记为要求 API 28，而工程 minSdk 为 26 | 运行 `:app:lintDebug` | Hidden API 限制从 Android 9（API 28）开始，旧系统无需调用豁免 API | 已修复：仅在 `SDK_INT >= P` 时调用，API 26/27 返回无需豁免状态；lint 变为 0 errors |
+| BUG-016 | 中 | 2026-12-14 | Adaptive Icon 放入 anydpi 导致资源链接失败 | `:app:processDebugResources` 报 `resource mipmap/ic_launcher not found` | 将 Adaptive Icon XML 从 `mipmap-anydpi-v26` 移到 `mipmap-anydpi` 后构建 | AAPT2 要求 `<adaptive-icon>` 位于 `v26` 资源目录 | 已修复：恢复到 `mipmap-anydpi-v26`，保留各密度兼容 PNG；构建与 Lint 通过 |
+| BUG-017 | 低 | 2026-12-14 | 英文资源重复声明不可翻译 URL | Lint 报 `Untranslatable`，提示 `settings_coolapk_url/settings_github_url` 在 `values-en` 中被翻译 | 运行 `:app:lintDebug` | URL 已标记 `translatable="false"`，不应再出现在英文资源中 | 已修复：从 `values-en` 删除两个 URL，保留默认资源回退；Lint 告警消失 |
+
+> 当前无未修复 BUG。1.0.0 已完成 Xiaomi 13（Android 17 / SDK 37，LSPosed 2.2.1 / API 102）真机 Hook 验收；1.0.1 已完成中英文 UI、作者链接与新图标回归。架构性采集限制仍记录在 README 和 HANDOFF。

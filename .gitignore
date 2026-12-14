@@ -1,0 +1,20 @@
+.gradle/
+.kotlin/
+.idea/
+build/
+app/build/
+test-target/.gradle/
+test-target/build/
+test-target/app/build/
+local.properties
+test-target/local.properties
+*.iml
+.DS_Store
+
+# Local build evidence and release binaries are not committed to Git.
+artifacts/
+dist/*.apk
+
+# Signing material
+*.jks
+*.keystore
