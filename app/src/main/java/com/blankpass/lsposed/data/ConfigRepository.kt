@@ -13,9 +13,12 @@ import com.blankpass.lsposed.identity.IdentityProfileJson
 import com.blankpass.lsposed.identity.VirtualIdentityGenerator
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.Collator
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -26,71 +29,85 @@ class ConfigRepository(
 ) {
     private val packageManager = context.packageManager
     private var installedCache: List<InstalledApp>? = null
+    private val mutationMutex = Mutex()
 
-    suspend fun loadSnapshot(): ConfigSnapshot = withContext(Dispatchers.IO) {
-        val service = serviceFlow.value ?: return@withContext ConfigSnapshot()
-        val preferences = service.getRemotePreferences(PrefKeys.GROUP)
-        val actualSdk = Build.VERSION.SDK_INT
+    suspend fun loadSnapshot(reloadApps: Boolean = false): ConfigSnapshot = withContext(Dispatchers.IO) {
+        mutationMutex.withLock {
+            if (reloadApps) installedCache = null
+            val service = serviceFlow.value ?: return@withContext ConfigSnapshot()
+            val preferences = service.getRemotePreferences(PrefKeys.GROUP)
+            val actualSdk = Build.VERSION.SDK_INT
 
-        val defaultProfile = ensureDefaultProfile(preferences, actualSdk)
-        val scope = service.scope.toSet()
-        val profiles = scope.associateWith { packageName ->
-            ensureProfileFor(preferences, packageName, actualSdk)
-        }
-
-        val installed = installedApps()
-        val scopeOnly = scope.asSequence()
-            .filter { packageName -> installed.none { it.packageName == packageName } }
-            .map { packageName -> InstalledApp(packageName, labelFor(packageName), true) }
-            .toList()
-
-        val allApps = (installed + scopeOnly)
-            .distinctBy { it.packageName }
-            .map { app ->
-                AppEntry(
-                    packageName = app.packageName,
-                    label = app.label,
-                    isScoped = app.packageName in scope,
-                    profile = profiles[app.packageName]
-                )
+            val values = preferences.all
+            val pendingProfiles = linkedMapOf<String, Any?>()
+            fun ensureProfile(key: String, packageName: String): IdentityProfile {
+                val existing = IdentityProfileJson.decode(values[key] as? String)
+                if (existing != null && existing.sdkInt <= actualSdk) return existing
+                return VirtualIdentityGenerator.generate(packageName, actualSdk).also {
+                    pendingProfiles[key] = IdentityProfileJson.encode(it)
+                }
             }
-            .sortedWith(appComparator())
+            val defaultProfile = ensureProfile(PrefKeys.DEFAULT_PROFILE, "default")
+            val scope = service.scope.toSet()
+            val profiles = scope.associateWith { packageName ->
+                ensureProfile(PrefKeys.profileKey(packageName), packageName)
+            }
+            if (pendingProfiles.isNotEmpty()) saveValues(preferences, pendingProfiles)
 
-        ConfigSnapshot(
-            connected = true,
-            framework = FrameworkInfo(
-                name = service.frameworkName,
-                version = service.frameworkVersion,
-                versionCode = service.frameworkVersionCode,
-                apiVersion = service.apiVersion,
-                properties = service.frameworkProperties,
-                scopeCount = scope.size,
-                runningTargetCount = runCatching { service.runningTargets.size }.getOrDefault(0)
-            ),
-            config = ProtectionConfig.from(preferences),
-            defaultProfile = defaultProfile,
-            apps = allApps
-        )
+            val installed = installedApps()
+            val installedNames = installed.mapTo(hashSetOf()) { it.packageName }
+            val scopeOnly = scope.asSequence()
+                .filter { packageName -> packageName !in installedNames }
+                .map { packageName -> InstalledApp(packageName, labelFor(packageName), true) }
+                .toList()
+
+            val allApps = (installed + scopeOnly)
+                .distinctBy { it.packageName }
+                .map { app ->
+                    AppEntry(
+                        packageName = app.packageName,
+                        label = app.label,
+                        isScoped = app.packageName in scope,
+                        profile = profiles[app.packageName]
+                    )
+                }
+                .sortedWith(appComparator())
+
+            ConfigSnapshot(
+                connected = true,
+                framework = FrameworkInfo(
+                    name = service.frameworkName,
+                    version = service.frameworkVersion,
+                    versionCode = service.frameworkVersionCode,
+                    apiVersion = service.apiVersion,
+                    properties = service.frameworkProperties,
+                    scopeCount = scope.size,
+                    runningTargetCount = runCatching { service.runningTargets.size }.getOrDefault(0)
+                ),
+                config = ProtectionConfig.from(values),
+                defaultProfile = defaultProfile,
+                apps = allApps
+            )
+        }
     }
-    fun writeEnabled(enabled: Boolean) {
-        preferencesOrNull()?.edit()?.putBoolean(PrefKeys.ENABLED, enabled)?.apply()
+    suspend fun writeEnabled(enabled: Boolean): Result<Unit> = mutatePreferences {
+        saveValues(it, mapOf(PrefKeys.ENABLED to enabled))
     }
 
-    fun writeToggle(key: String, enabled: Boolean) {
-        preferencesOrNull()?.edit()?.putBoolean(key, enabled)?.apply()
+    suspend fun writeToggle(key: String, enabled: Boolean): Result<Unit> = mutatePreferences {
+        require(key in PrefKeys.toggleKeys && key != PrefKeys.ENABLED)
+        saveValues(it, mapOf(key to enabled))
     }
 
-    suspend fun regenerateDefault(): IdentityProfile? = withContext(Dispatchers.IO) {
-        val preferences = preferencesOrNull() ?: return@withContext null
+    suspend fun regenerateDefault(): Result<IdentityProfile> = mutatePreferences { preferences ->
         val profile = VirtualIdentityGenerator.generate("default", Build.VERSION.SDK_INT)
-        preferences.edit().putString(PrefKeys.DEFAULT_PROFILE, IdentityProfileJson.encode(profile)).apply()
+        saveValues(preferences, mapOf(PrefKeys.DEFAULT_PROFILE to IdentityProfileJson.encode(profile)))
         profile
     }
 
-    suspend fun regenerateForPackage(packageName: String): IdentityProfile? = withContext(Dispatchers.IO) {
-        val preferences = preferencesOrNull() ?: return@withContext null
+    suspend fun regenerateForPackage(packageName: String): Result<IdentityProfile> = mutatePreferences { preferences ->
         val profile = VirtualIdentityGenerator.generate(packageName, Build.VERSION.SDK_INT)
-        preferences.edit().putString(PrefKeys.profileKey(packageName), IdentityProfileJson.encode(profile)).apply()
+        saveValues(preferences, mapOf(PrefKeys.profileKey(packageName) to IdentityProfileJson.encode(profile)))
         profile
     }
 
@@ -102,13 +119,19 @@ class ConfigRepository(
             try {
                 service.requestScope(listOf(packageName), object : XposedService.OnScopeEventListener {
                     override fun onScopeRequestApproved(approved: List<String>) {
-                        if (continuation.isActive) continuation.resume(Result.success(Unit))
+                        if (continuation.isActive) continuation.resume(
+                            if (packageName in approved) Result.success(Unit) else Result.failure(
+                                IllegalStateException(context.getString(R.string.error_scope_not_approved))
+                            )
+                        )
                     }
 
                     override fun onScopeRequestFailed(message: String) {
                         if (continuation.isActive) continuation.resume(Result.failure(IllegalStateException(message)))
                     }
                 })
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 if (continuation.isActive) continuation.resume(Result.failure(error))
             }
@@ -122,35 +145,42 @@ class ConfigRepository(
         runCatching { service.removeScope(listOf(packageName)) }
     }
 
-    fun invalidateInstalledApps() {
-        installedCache = null
-    }
-    private fun preferencesOrNull(): SharedPreferences? =
-        try {
-            serviceFlow.value?.getRemotePreferences(PrefKeys.GROUP)
-        } catch (_: Throwable) {
-            null
+    private suspend fun <T> mutatePreferences(action: (SharedPreferences) -> T): Result<T> =
+        withContext(Dispatchers.IO) {
+            mutationMutex.withLock {
+                try {
+                    val service = serviceFlow.value ?: error(context.getString(R.string.error_lsposed_not_connected))
+                    Result.success(action(service.getRemotePreferences(PrefKeys.GROUP)))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    Result.failure(error)
+                }
+            }
         }
 
-    private fun ensureDefaultProfile(preferences: SharedPreferences, actualSdk: Int): IdentityProfile {
-        val existing = IdentityProfileJson.decode(preferences.getString(PrefKeys.DEFAULT_PROFILE, null))
-        if (existing != null && existing.sdkInt <= actualSdk) return existing
-        val profile = VirtualIdentityGenerator.generate("default", actualSdk)
-        preferences.edit().putString(PrefKeys.DEFAULT_PROFILE, IdentityProfileJson.encode(profile)).apply()
-        return profile
-    }
-
-    private fun ensureProfileFor(
-        preferences: SharedPreferences,
-        packageName: String,
-        actualSdk: Int
-    ): IdentityProfile {
-        val key = PrefKeys.profileKey(packageName)
-        val existing = IdentityProfileJson.decode(preferences.getString(key, null))
-        if (existing != null && existing.sdkInt <= actualSdk) return existing
-        val profile = VirtualIdentityGenerator.generate(packageName, actualSdk)
-        preferences.edit().putString(key, IdentityProfileJson.encode(profile)).apply()
-        return profile
+    // RemotePreferences.apply() discards its asynchronous commit result. Commit off the UI
+    // thread so failed persistence cannot be presented to the user as a successful change.
+    private fun saveValues(preferences: SharedPreferences, values: Map<String, Any?>) {
+        val previous = preferences.all
+        fun editorFor(changes: Map<String, Any?>): SharedPreferences.Editor = preferences.edit().also { editor ->
+            changes.forEach { (key, value) ->
+                when (value) {
+                    null -> editor.remove(key)
+                    is String -> editor.putString(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    else -> error("Unsupported preference type")
+                }
+            }
+        }
+        try {
+            check(editorFor(values).commit()) { context.getString(R.string.error_write_config) }
+        } catch (error: Throwable) {
+            // The service SDK updates its local cache before commit; restore affected keys
+            // too, otherwise a retry of the same value could become a false no-op success.
+            runCatching { editorFor(values.keys.associateWith { previous[it] }).commit() }
+            throw error
+        }
     }
 
     private fun installedApps(): List<InstalledApp> {
@@ -168,7 +198,6 @@ class ConfigRepository(
                     isScoped = false
                 )
             }
-            .sortedWith(compareBy(Collator.getInstance(Locale.CHINA)) { it.label })
             .toList()
         installedCache = result
         return result
@@ -182,7 +211,7 @@ class ConfigRepository(
     }
 
     private fun appComparator(): Comparator<AppEntry> {
-        val collator = Collator.getInstance(Locale.CHINA)
+        val collator = Collator.getInstance(Locale.getDefault())
         return Comparator { left, right ->
             if (left.isScoped != right.isScoped) {
                 if (left.isScoped) -1 else 1

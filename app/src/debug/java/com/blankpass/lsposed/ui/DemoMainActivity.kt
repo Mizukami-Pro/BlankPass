@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.blankpass.lsposed.R
 import com.blankpass.lsposed.identity.IdentityProfile
@@ -45,6 +46,9 @@ import com.blankpass.lsposed.ui.screens.HomeScreen
 import com.blankpass.lsposed.ui.screens.IdentityDetailSheet
 import com.blankpass.lsposed.ui.screens.SettingsScreen
 import com.blankpass.lsposed.ui.theme.BlankPassTheme
+import com.blankpass.lsposed.ui.components.UpdatePrompt
+import com.blankpass.lsposed.update.UpdateUiState
+import com.blankpass.lsposed.update.ReleaseInfo
 import java.util.Locale
 
 /**
@@ -72,7 +76,8 @@ class DemoMainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(
                 LocalContext provides localizedContext,
-                LocalConfiguration provides configuration
+                LocalConfiguration provides configuration,
+                LocalResources provides localizedContext.resources
             ) {
                 BlankPassTheme {
                     DemoRoot(screen = screen)
@@ -88,13 +93,23 @@ private data class DemoSelection(val packageName: String?, val label: String)
 @Composable
 private fun DemoRoot(screen: String) {
     val locale = LocalConfiguration.current.locales[0]
-    val state = remember(locale) { DemoData.state(locale) }
+    val state = remember(locale, screen) {
+        val original = DemoData.state(locale)
+        if (screen == "updates" || screen == "update-prompt") original.copy(update = UpdateUiState(
+            release = ReleaseInfo("v1.0.3", "https://github.com/Mizukami-Pro/BlankPass/releases/",
+                if (locale.language == "zh") "更新提示演示数据，用于验证界面。\n这不代表 GitHub 已发布该版本。"
+                else "Synthetic update preview for UI verification.\nThis is not a published GitHub release."),
+            hasUpdate = true
+        )) else original
+    }
+    val context = LocalContext.current
+    var showUpdate by remember { mutableStateOf(screen == "update-prompt") }
     val defaultLabel = stringResource(R.string.label_default_identity)
     var tab by remember {
         mutableIntStateOf(
             when (screen) {
                 "apps" -> 1
-                "settings", "settings-bottom" -> 2
+                "settings", "settings-bottom", "updates", "update-prompt" -> 2
                 else -> 0
             }
         )
@@ -187,7 +202,8 @@ private fun DemoRoot(screen: String) {
                     onOpenDefaultProfile = { selectedIdentity = DemoSelection(null, defaultLabel) },
                     onRefresh = {},
                     onOpenLsposed = {},
-                    onOpenUrl = {}
+                    onOpenUrl = {},
+                    onOpenRelease = { openReleasePage(context, it) }
                 )
             }
         }
@@ -201,5 +217,11 @@ private fun DemoRoot(screen: String) {
             onDismiss = { selectedIdentity = null },
             onRegenerate = {}
         )
+    }
+    if (showUpdate) state.update.release?.let { release ->
+        UpdatePrompt(release, onDismiss = { showUpdate = false }, onOpen = {
+            showUpdate = false
+            openReleasePage(context, release.pageUrl)
+        })
     }
 }

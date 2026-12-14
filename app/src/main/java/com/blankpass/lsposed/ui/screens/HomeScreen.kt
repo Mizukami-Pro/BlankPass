@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -167,6 +168,7 @@ private fun HeroCard(
                 Switch(
                     checked = enabled,
                     onCheckedChange = onEnableChanged,
+                    enabled = connected,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = colors.primary,
                         checkedTrackColor = Color.White,
@@ -385,7 +387,8 @@ private fun ProtectionSummaryCard(state: UiState) {
         stringResource(R.string.label_system_version) to config.systemVersion,
         stringResource(R.string.label_device_fingerprint) to config.deviceFingerprint
     )
-    val enabledCount = values.count { it.second }
+    val protecting = state.connected && config.enabled
+    val enabledCount = if (protecting) values.count { it.second } else 0
 
     Card(
         shape = RoundedCornerShape(26.dp),
@@ -408,7 +411,7 @@ private fun ProtectionSummaryCard(state: UiState) {
                 }
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                     Text(
-                        stringResource(R.string.status_realtime),
+                        stringResource(if (protecting) R.string.status_realtime else R.string.status_protection_paused),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -416,7 +419,7 @@ private fun ProtectionSummaryCard(state: UiState) {
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 values.take(4).forEach { (name, active) ->
                     Surface(
                         shape = CircleShape,

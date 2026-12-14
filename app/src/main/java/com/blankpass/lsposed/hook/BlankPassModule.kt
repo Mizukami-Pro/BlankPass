@@ -19,6 +19,8 @@ class BlankPassModule : XposedModule() {
     private var preferences: SharedPreferences? = null
     private var runtime: HookRuntime? = null
     private var buildSpoofer: BuildSpoofer? = null
+    private var preferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private val updateLock = Any()
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
         log(Log.INFO, TAG, "Loaded in ${param.processName}; framework=$frameworkName $frameworkVersion API=$apiVersion")
@@ -53,12 +55,18 @@ class BlankPassModule : XposedModule() {
         TelephonySpoofer.install(tools, currentRuntime, param.classLoader)
         OaidSpoofer.install(tools, currentRuntime, param.classLoader)
 
-        preferences?.registerOnSharedPreferenceChangeListener { _, key ->
+        preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (PrefKeys.isRelevantChange(key, param.packageName)) {
-                currentRuntime.refresh()
-                buildSpoofer?.apply()
+                synchronized(updateLock) {
+                    try {
+                        if (currentRuntime.refresh()) buildSpoofer?.apply()
+                    } catch (error: Throwable) {
+                        logger(Log.WARN, "Configuration update failed; retaining previous identity", error)
+                    }
+                }
             }
         }
+        preferences?.registerOnSharedPreferenceChangeListener(preferenceListener)
 
         logger(
             Log.INFO,

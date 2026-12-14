@@ -27,16 +27,20 @@ data class ProtectionConfig(
         val DEFAULTS = ProtectionConfig()
 
         fun from(preferences: SharedPreferences?): ProtectionConfig {
-            if (preferences == null) return DEFAULTS
+            return from(preferences?.all.orEmpty())
+        }
+
+        fun from(values: Map<String, *>): ProtectionConfig {
+            fun flag(key: String) = values[key] as? Boolean ?: true
             return ProtectionConfig(
-                enabled = preferences.getBoolean(PrefKeys.ENABLED, true),
-                androidId = preferences.getBoolean(PrefKeys.TOGGLE_ANDROID_ID, true),
-                installationUuid = preferences.getBoolean(PrefKeys.TOGGLE_INSTALLATION_UUID, true),
-                udid = preferences.getBoolean(PrefKeys.TOGGLE_UDID, true),
-                oaid = preferences.getBoolean(PrefKeys.TOGGLE_OAID, true),
-                deviceModel = preferences.getBoolean(PrefKeys.TOGGLE_DEVICE_MODEL, true),
-                systemVersion = preferences.getBoolean(PrefKeys.TOGGLE_SYSTEM_VERSION, true),
-                deviceFingerprint = preferences.getBoolean(PrefKeys.TOGGLE_DEVICE_FINGERPRINT, true)
+                enabled = flag(PrefKeys.ENABLED),
+                androidId = flag(PrefKeys.TOGGLE_ANDROID_ID),
+                installationUuid = flag(PrefKeys.TOGGLE_INSTALLATION_UUID),
+                udid = flag(PrefKeys.TOGGLE_UDID),
+                oaid = flag(PrefKeys.TOGGLE_OAID),
+                deviceModel = flag(PrefKeys.TOGGLE_DEVICE_MODEL),
+                systemVersion = flag(PrefKeys.TOGGLE_SYSTEM_VERSION),
+                deviceFingerprint = flag(PrefKeys.TOGGLE_DEVICE_FINGERPRINT)
             )
         }
     }

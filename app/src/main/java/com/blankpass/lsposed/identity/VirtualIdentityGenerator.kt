@@ -4,7 +4,6 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
-import java.util.Locale
 import java.util.Random
 import java.util.UUID
 
@@ -15,11 +14,13 @@ import java.util.UUID
  */
 object VirtualIdentityGenerator {
     private const val FALLBACK_SEED_SALT = "blank-pass-v1"
+    private const val HEX = "0123456789abcdef"
+    private val secureRandom by lazy { SecureRandom() }
 
     fun generate(
         packageName: String,
         actualSdk: Int,
-        random: Random = SecureRandom()
+        random: Random = secureRandom
     ): IdentityProfile {
         val eligible = DeviceCatalog.eligible(actualSdk)
         require(eligible.isNotEmpty()) { "No device template supports SDK $actualSdk" }
@@ -122,7 +123,13 @@ object VirtualIdentityGenerator {
     private fun randomHex(random: Random, byteCount: Int): String {
         val bytes = ByteArray(byteCount)
         random.nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(Locale.US, it.toInt() and 0xff) }
+        val chars = CharArray(byteCount * 2)
+        bytes.forEachIndexed { index, byte ->
+            val value = byte.toInt() and 0xff
+            chars[index * 2] = HEX[value ushr 4]
+            chars[index * 2 + 1] = HEX[value and 0x0f]
+        }
+        return String(chars)
     }
 
     private fun randomUuid(random: Random): UUID {

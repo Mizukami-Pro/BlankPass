@@ -5,10 +5,21 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.blankpass.lsposed.BlankPassApplication
 import com.blankpass.lsposed.R
+import com.blankpass.lsposed.BuildConfig
+import com.blankpass.lsposed.update.GitHubUpdateSource
+import com.blankpass.lsposed.update.LocalUpdateStore
+import com.blankpass.lsposed.update.ReleaseVersion
+import com.blankpass.lsposed.update.UpdateChecker
+import com.blankpass.lsposed.update.UpdateError
+import com.blankpass.lsposed.update.UpdateUiState
 import com.blankpass.lsposed.config.PrefKeys
 import com.blankpass.lsposed.config.ProtectionConfig
 import com.blankpass.lsposed.data.ConfigSnapshot
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -21,7 +32,8 @@ data class UiState(
     val loading: Boolean = true,
     val connected: Boolean = false,
     val snapshot: ConfigSnapshot = ConfigSnapshot(),
-    val busyPackage: String? = null
+    val busyPackage: String? = null,
+    val update: UpdateUiState = UpdateUiState()
 )
 
 data class UiMessage(
@@ -32,6 +44,8 @@ data class UiMessage(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as BlankPassApplication
     private val repository = app.repository
+    private val updateChecker = UpdateChecker(LocalUpdateStore(app),
+        checkNotNull(ReleaseVersion.parse(BuildConfig.VERSION_NAME)), { GitHubUpdateSource.fetch() })
 
     private val _state = MutableStateFlow(UiState())
     val state = _state.asStateFlow()
@@ -40,101 +54,168 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val messages = _messages.asSharedFlow()
 
     private var refreshJob: Job? = null
+    private var operationJob: Job? = null
+    private var operationGeneration = 0L
 
     init {
         viewModelScope.launch {
             app.serviceFlow.collectLatest { service ->
                 if (service == null) {
+                    refreshJob?.cancel()
+                    operationGeneration++
+                    operationJob?.cancel()
                     _state.update {
                         it.copy(loading = false, connected = false, snapshot = ConfigSnapshot(), busyPackage = null)
                     }
                 } else {
-                    refresh()
+                    refreshSnapshot(reloadApps = true)
                 }
             }
         }
     }
 
     fun refresh() {
+        refreshSnapshot(reloadApps = true)
+    }
+
+    fun onResume() {
+        // Initial binding already starts a load; do not launch a second package scan.
+        if (!_state.value.loading) refreshSnapshot(reloadApps = true)
+        checkUpdates(automatic = true)
+    }
+
+    fun checkUpdates(automatic: Boolean = false) {
+        if (_state.value.update.checking) return
+        _state.update { it.copy(update = it.update.copy(checking = true)) }
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { updateChecker.check(automatic) }
+                ensureActive()
+                _state.update {
+                    it.copy(update = result.state.copy(showPrompt = !result.skipped &&
+                        result.state.hasUpdate && result.state.error == null))
+                }
+                if (!automatic) {
+                    result.state.error?.let { error -> emitMessage(app.getString(updateErrorMessage(error)), true) }
+                    if (result.state.error == null && !result.state.hasUpdate) {
+                        emitMessage(app.getString(R.string.update_no_new_version))
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _state.update { it.copy(update = it.update.copy(checking = false, error = UpdateError.NETWORK)) }
+                if (!automatic) emitMessage(app.getString(R.string.update_error_network), true)
+            }
+        }
+    }
+
+    fun dismissUpdatePrompt() {
+        _state.update { it.copy(update = it.update.copy(showPrompt = false)) }
+    }
+
+    private fun updateErrorMessage(error: UpdateError): Int = when (error) {
+        UpdateError.NETWORK -> R.string.update_error_network
+        UpdateError.RATE_LIMIT -> R.string.update_error_rate_limit
+        UpdateError.RESPONSE -> R.string.update_error_response
+    }
+
+    private fun refreshSnapshot(reloadApps: Boolean = false) {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             _state.update { it.copy(loading = true) }
-            runCatching { repository.loadSnapshot() }
-                .onSuccess { snapshot ->
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            connected = snapshot.connected,
-                            snapshot = snapshot,
-                            busyPackage = null
-                        )
-                    }
+            try {
+                val snapshot = repository.loadSnapshot(reloadApps)
+                ensureActive()
+                _state.update {
+                    it.copy(loading = false, connected = snapshot.connected, snapshot = snapshot)
                 }
-                .onFailure { error ->
-                    _state.update { it.copy(loading = false, busyPackage = null) }
-                    emitMessage(error.message ?: app.getString(R.string.error_read_config), isError = true)
-                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                _state.update { it.copy(loading = false) }
+                emitMessage(error.message ?: app.getString(R.string.error_read_config), isError = true)
+            }
         }
     }
 
     fun setEnabled(enabled: Boolean) {
-        repository.writeEnabled(enabled)
-        _state.update { it.copy(snapshot = it.snapshot.copy(config = it.snapshot.config.copy(enabled = enabled))) }
-        emitMessage(app.getString(if (enabled) R.string.message_enabled else R.string.message_paused))
+        writeConfig({ repository.writeEnabled(enabled) }) {
+            _state.update { it.copy(snapshot = it.snapshot.copy(config = it.snapshot.config.copy(enabled = enabled))) }
+            emitMessage(app.getString(if (enabled) R.string.message_enabled else R.string.message_paused))
+        }
     }
 
     fun setToggle(key: String, enabled: Boolean) {
-        repository.writeToggle(key, enabled)
-        _state.update { current ->
-            current.copy(
-                snapshot = current.snapshot.copy(
-                    config = applyToggle(current.snapshot.config, key, enabled)
+        writeConfig({ repository.writeToggle(key, enabled) }) {
+            _state.update { current ->
+                current.copy(
+                    snapshot = current.snapshot.copy(
+                        config = applyToggle(current.snapshot.config, key, enabled)
+                    )
                 )
-            )
+            }
         }
     }
 
     fun regenerateDefault() {
-        if (_state.value.busyPackage != null) return
-        viewModelScope.launch {
-            _state.update { it.copy(busyPackage = DEFAULT_BUSY) }
-            val profile = repository.regenerateDefault()
-            if (profile == null) {
-                _state.update { it.copy(busyPackage = null) }
-                emitMessage(app.getString(R.string.error_default_profile_write), isError = true)
-            } else {
-                emitMessage(app.getString(R.string.message_default_updated))
-                refresh()
-            }
+        launchOperation(DEFAULT_BUSY, R.string.message_default_updated, R.string.error_default_profile_write) {
+            repository.regenerateDefault().map { Unit }
         }
     }
 
     fun regenerateForPackage(packageName: String) {
-        if (_state.value.busyPackage != null) return
-        viewModelScope.launch {
-            _state.update { it.copy(busyPackage = packageName) }
-            val profile = repository.regenerateForPackage(packageName)
-            if (profile == null) {
-                _state.update { it.copy(busyPackage = null) }
-                emitMessage(app.getString(R.string.error_generate_app_identity), isError = true)
-            } else {
-                emitMessage(app.getString(R.string.message_app_identity_updated))
-                refresh()
-            }
+        launchOperation(packageName, R.string.message_app_identity_updated, R.string.error_generate_app_identity) {
+            repository.regenerateForPackage(packageName).map { Unit }
         }
     }
 
     fun setScope(packageName: String, shouldProtect: Boolean) {
-        if (_state.value.busyPackage != null) return
+        launchOperation(
+            packageName,
+            if (shouldProtect) R.string.message_scope_added else R.string.message_scope_removed,
+            R.string.error_scope_update
+        ) {
+            if (shouldProtect) repository.requestScope(packageName) else repository.removeScope(packageName)
+        }
+    }
+
+    private fun writeConfig(action: suspend () -> Result<Unit>, onSuccess: () -> Unit) {
+        val service = app.serviceFlow.value
+        if (service == null) {
+            emitMessage(app.getString(R.string.error_lsposed_not_connected), isError = true)
+            return
+        }
+        refreshJob?.cancel()
+        _state.update { it.copy(loading = false) }
         viewModelScope.launch {
-            _state.update { it.copy(busyPackage = packageName) }
-            val result = if (shouldProtect) repository.requestScope(packageName) else repository.removeScope(packageName)
-            result.onSuccess {
-                emitMessage(app.getString(if (shouldProtect) R.string.message_scope_added else R.string.message_scope_removed))
-                refresh()
-            }.onFailure { error ->
-                _state.update { it.copy(busyPackage = null) }
-                emitMessage(error.message ?: app.getString(R.string.error_scope_update), isError = true)
+            val result = action()
+            ensureActive()
+            if (app.serviceFlow.value !== service) return@launch
+            result.onSuccess { onSuccess() }.onFailure {
+                emitMessage(it.message ?: app.getString(R.string.error_write_config), isError = true)
+            }
+        }
+    }
+
+    private fun launchOperation(key: String, successMessage: Int, failureMessage: Int, action: suspend () -> Result<Unit>) {
+        if (_state.value.busyPackage != null) return
+        val generation = ++operationGeneration
+        _state.update { it.copy(busyPackage = key) }
+        operationJob = viewModelScope.launch {
+            try {
+                action().onSuccess {
+                    emitMessage(app.getString(successMessage))
+                    refreshSnapshot()
+                }.onFailure {
+                    emitMessage(it.message ?: app.getString(failureMessage), isError = true)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                emitMessage(error.message ?: app.getString(failureMessage), isError = true)
+            } finally {
+                if (generation == operationGeneration) _state.update { it.copy(busyPackage = null) }
             }
         }
     }

@@ -6,7 +6,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/Mizukami-Pro/BlankPass)](https://github.com/Mizukami-Pro/BlankPass/releases/latest)
 [![LSPosed API](https://img.shields.io/badge/LSPosed%20API-102-3DDC84)](https://github.com/LSPosed/LSPosed)
 
-空白通行证是一个面向 Android 的现代 LSPosed / LibXposed 隐私模块。它只在用户选定的作用域应用内工作，为每个应用提供稳定、内部一致的虚拟设备身份。当应用读取 Android ID、本地 UUID、UDID/IMEI、OAID、机型、系统版本或设备指纹时，它得到的是模块预置的虚拟值，而不是真实设备信息。
+空白通行证是一个面向 Android 的现代 LSPosed / LibXposed 隐私模块。它只在用户选定的作用域应用内工作，为每个应用生成并保存稳定、内部一致的虚拟设备身份。在下文覆盖的读取路径中，Android ID、身份用途 UUID、UDID/IMEI、OAID、机型、系统版本和设备指纹会返回虚拟值。机型和系统组合来自内置模板，标识字符串按格式随机生成后持久保存，日常读取不会反复改变。
 
 > 本文截图中的机型、Android ID、UUID、IMEI、OAID 和指纹均为演示数据，不是任何真实设备的信息。
 
@@ -19,6 +19,7 @@
 - **字段级控制**：7 个开关分别控制 Android ID、安装 UUID、UDID/IMEI、OAID、机型、系统版本和设备指纹。
 - **实时更新**：字段开关和重新生成身份通过 Remote Preferences 同步到目标进程；运行中的应用也可以收到更新。
 - **Material 3 界面**：支持动态取色、深色模式、长按复制身份字段、中英文自动切换。
+- **检查更新**：启动时检查 GitHub 正式版；失败或无新版当天不再自动请求，支持手动重试，发现新版可用系统浏览器打开 Release 页。
 - **现代 LSPosed API**：使用 LibXposed API 102，不使用旧版 XposedBridge。
 - **开源可审计**：完整源码以 GPL-3.0-only 发布，配套检测工具也独立开源。
 
@@ -56,9 +57,15 @@
 
 关闭一个字段不会影响其他字段的虚拟身份。
 
+已发出的纯虚拟 MSA 供应器被应用缓存后，关闭保护仍保留最后的虚拟值，避免 SDK 突然返回 null。需要重新初始化 SDK 或重启应用才能恢复原始供应器；混合字段开关通过真实供应器委托未保护字段。
+
 ### 4. 中英文与深色模式
 
 应用名称和界面会跟随系统语言显示为“空白通行证”或“Blank Pass”。界面支持深色模式、动态取色和身份详情长按复制。设置页下方提供作者信息、Coolapk 和 GitHub 主页入口。
+
+### 5. 检查更新
+
+启动或回到前台时检查本仓库 GitHub 最新正式 Release。连接失败或没有更高版本时，按设备本地日期记录，当天再次启动不再自动请求；次日可重新检查。设置页“检查更新”按钮始终允许手动重试。发现新版后弹出版本和说明，确认后使用系统默认浏览器打开 Release 页面，由用户下载。模块不在后台下载或安装 APK，不向更新接口上传设备身份信息。
 
 ## 界面演示
 
@@ -101,14 +108,15 @@
 | 采集项 | 覆盖入口 |
 |---|---|
 | Android ID | `Settings.Secure.getString`、`getStringForUser`、Secure Settings 的 ContentResolver 查询包装 |
-| 本地 UUID | `UUID.randomUUID()` |
-| UDID / IMEI | `Build.SERIAL`、`Build.getSerial()`、`TelephonyManager.getDeviceId/getImei/getMeid/getSerial` |
+| 本地 UUID | 在 `getInstallationId/getInstallationUuid/getDeviceId/getDeviceUuid/getUdid` 等已识别身份生成调用链内接管 `UUID.randomUUID()`；页面、任务、请求等普通 UUID 保持随机且唯一 |
+| UDID / IMEI | `Build.SERIAL`、`Build.getSerial()`、`TelephonyManager.getDeviceId/getImei/getMeid/getSerial`；MEID 返回 14 位十六进制 |
 | 序列号 | Build 字段、Telephony 序列号、SystemProperties 序列号属性 |
 | OAID | MSA `IIdentifier` 接口、`MdidSdkHelper.InitSdk` 回调代理、常见厂商 OAID/VAID/AAID 类 |
+| 广告 ID | 已知 Google / Huawei `AdvertisingIdClient.Info.getId()` 返回标准 UUID；MSA AAID 保持 32 位十六进制 |
 | 机型 | `Build.MANUFACTURER/BRAND/MODEL/DEVICE/PRODUCT/BOARD/HARDWARE` |
-| 系统版本 | `Build.VERSION.RELEASE/SDK_INT/SECURITY_PATCH/INCREMENTAL` |
+| 系统版本 | `Build.VERSION.RELEASE/SDK_INT/SDK/SDK_INT_FULL/RELEASE_OR_PREVIEW_DISPLAY/SECURITY_PATCH/INCREMENTAL`（按系统实际存在的字段） |
 | 设备指纹 | `Build.FINGERPRINT/ID/DISPLAY` |
-| Java 属性读取 | `android.os.SystemProperties.get/getInt/getLong` 及对应 native getter |
+| Java 属性读取 | `android.os.SystemProperties.get/getInt/getLong`（不直接 Hook native getter，避免 ART 崩溃） |
 
 ## 工作方式
 
@@ -127,7 +135,7 @@
 
 ## 安装
 
-1. 从 [GitHub Releases](https://github.com/Mizukami-Pro/BlankPass/releases/latest) 下载 `BlankPass-v1.0.1.apk`。
+1. 从 [GitHub Releases](https://github.com/Mizukami-Pro/BlankPass/releases/latest) 下载对应版本的 `BlankPass-v*.apk`。
 2. 安装 APK，打开 LSPosed 管理器并启用“空白通行证 / Blank Pass”。
 3. 打开模块，等待首页显示“LSPosed 已连接”。
 4. 在“应用”页启用目标应用，或在 LSPosed 管理器中手动勾选作用域。
@@ -140,7 +148,7 @@
 真机 / 模拟器验收使用的检测应用已独立开源：
 
 - 仓库：[Mizukami-Pro/BlankPass-TestTarget](https://github.com/Mizukami-Pro/BlankPass-TestTarget)
-- 功能：读取 Android ID、Build 字段、UUID、Serial、Telephony、SystemProperties 和 MSA OAID 测试桩
+- 功能：读取 Android ID（含 Cursor）、完整版本字段、身份 UUID / 普通 UUID 唯一性、Serial、IMEI / MEID、SystemProperties 和 MSA / 广告 ID 测试桩。测试桩不代表真实 Google 或全部厂商 SDK。
 - 用途：将检测器加入 Blank Pass 作用域后，对比加入前后的报告，确认虚拟身份是否生效
 
 | 未加入作用域 | 加入作用域并重启后 |
@@ -150,6 +158,7 @@
 ## 已知限制
 
 - Android 没有统一的 OAID 标准。模块覆盖 MSA 和常见厂商 SDK，但完全私有或纯 Native 的 OAID 实现可能绕过。
+- UUID 仅接管可识别的设备或安装身份生成入口；方法名被混淆、未知封装或已经保存的 UUID 不保证覆盖。普通随机 UUID 不含真实设备信息，不能全部替换为同一个值，否则可能造成页面编号冲突或请求异常。
 - 应用如果直接调用 NDK `__system_property_get()`、读取底层文件、通过 Binder 直连系统服务或使用服务端下发身份，Java 层 Hook 无法保证覆盖。
 - 修改 `Build.VERSION.SDK_INT` 会影响目标应用的兼容性判断。生成器只选择不高于真实设备的虚拟 SDK，但个别应用仍可能表现异常。
 - 虚拟身份用于隐私保护，不能保证阻止所有侧信道推断；请勿用于绕过银行、DRM、风控或服务条款。
@@ -157,9 +166,11 @@
 
 ## 兼容性与验证
 
-- 已在 Xiaomi 13、Android 17 / SDK 37、LSPosed 2.2.1 / API 102 上完成真机 Hook 验收。
-- 已在 Android 8.1 / API 27 模拟器完成中英文 UI、深色模式、身份详情和图标回归。
-- 5 个单元测试通过；Debug / Release 构建通过；Lint 为 0 errors，仅保留非阻塞警告。
+- 1.0.2 Debug 已在 Xiaomi 13、Android 17 / SDK 37、LSPosed 2.2.1 / API 102 上完成核心真机回归：酷安 16.5.1 三次冷启动、栏目切换与滚动；检测器虚拟信息和运行中身份更新。
+- 中英文更新弹窗、失败后的单日抑制、手动重试和默认浏览器跳转已真机验证。新版弹窗使用明确标记的合成数据；跨日和版本排序由行为测试覆盖。
+- Android 8.1 / API 27 模拟器的中英文 UI、深色模式、身份详情和图标验证来自 1.0.1；本次未重新进行旧系统 Hook 验收。
+- 10 个单元测试通过；Debug / Release 构建通过；Lint 为 0 errors、15 warnings。Release 已验证签名，测试机保持原 Debug 签名覆盖安装，未安装 Release。
+- 详细范围、证据与限制见 [1.0.2 审查报告](docs/REVIEW_v1.0.2.md)。
 - 发布 APK 使用专用 release keystore 签名，证书 SHA-256 为 `554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`。
 
 ## 构建
@@ -181,6 +192,7 @@ app/src/main/java/com/blankpass/lsposed/
 ├── data/           # XposedService、作用域和 UI 数据层
 ├── hook/           # LibXposed API 102 入口与各采集路径 Hook
 ├── identity/       # 设备模板、身份生成器、JSON 映射
+├── update/         # GitHub 更新检查、日期门控和版本比较
 └── ui/             # Compose Material 3 页面与主题
 
 app/src/main/res/
@@ -191,15 +203,14 @@ app/src/main/res/
 └── drawable/           # 单色主题图标与图形资源
 
 docs/screenshots/       # 本文演示图
-test-target/            # 已拆分为独立仓库，不再位于主仓库
 ```
 
 ## 发布信息
 
-- 最新版本：`1.0.1 (2)`
+- 当前版本：`1.0.2 (3)`
 - Release：<https://github.com/Mizukami-Pro/BlankPass/releases/latest>
-- APK SHA-256：`8F6E61C700267D3A2E7633C6F7F31D885D6C0BAE29D1D73CBF7A39297F5084D8`
-- 校验文件随 Release 提供
+- 1.0.2 Release APK SHA-256：`1883D38A7C2895DD0ABA6DEA2E54243A9A2E23AFD5D1DA87DA6A865066C048C6`
+- 正式包校验文件：`dist/SHA256.txt`，随 Release 提供；本地 Debug 包校验另见 `dist/SHA256-v1.0.2.txt`
 - 配套检测工具：<https://github.com/Mizukami-Pro/BlankPass-TestTarget>
 
 ## 许可证

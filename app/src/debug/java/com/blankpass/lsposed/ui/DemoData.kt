@@ -42,12 +42,17 @@ object DemoData {
             generatedAt = 1765699200000L
         )
         val targetProfile = defaultProfile.copy(
-            templateId = "xiaomi-zircon",
+            templateId = "redmi-note-13-pro-plus",
+            manufacturer = "Xiaomi",
+            brand = "Redmi",
             model = "23090RA98C",
             device = "zircon",
             product = "zircon",
             board = "zircon",
             hardware = "mt6895",
+            osRelease = "13",
+            sdkInt = 33,
+            securityPatch = "2024-05-01",
             androidId = "a41cb29be6d943fa",
             installationUuid = "7e3b2d10-8c5a-4f61-9b47-2a6d0c8e5f13",
             udid = "861204937561028",

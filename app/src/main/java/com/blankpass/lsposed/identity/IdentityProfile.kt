@@ -1,5 +1,7 @@
 package com.blankpass.lsposed.identity
 
+import java.util.Locale
+
 /**
  * A complete, internally consistent virtual device identity.
  *
@@ -39,6 +41,15 @@ data class IdentityProfile(
     val fingerprint: String,
     val generatedAt: Long
 ) {
+    // Derived from the saved identity; the v1 JSON and existing user IDs remain compatible.
+    val meid: String get() = installationUuid.replace("-", "").take(14).uppercase(Locale.ROOT)
+
+    val advertisingId: String
+        get() = aaid.let { value ->
+            "${value.substring(0, 8)}-${value.substring(8, 12)}-4${value.substring(13, 16)}-" +
+                "${"89ab"[value[16].digitToInt(16) and 3]}${value.substring(17, 20)}-${value.substring(20)}"
+        }
+
     val deviceLabel: String
         get() = "$manufacturer $model"
 

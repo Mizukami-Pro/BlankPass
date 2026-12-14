@@ -4,9 +4,8 @@ import android.util.Log
 import java.lang.reflect.Modifier
 
 /**
- * Hooks both the public Java API and the native property accessors. Some Android releases
- * inline/critical-native parts of SystemProperties, so deoptimizing before installing the hook
- * is required for reliable interception.
+ * Hooks the Java property getters after deoptimization. Directly hooking the native/critical
+ * native accessors can abort ART on Android 17; those methods must stay untouched.
  *
  * Native __system_property_get calls made directly by application code remain outside this
  * Java-level adapter and are documented as a limitation.
@@ -34,11 +33,8 @@ internal object SystemPropertiesSpoofer {
         )
 
         installStringHooks(tools, owner, runtime, "get")
-        installStringHooks(tools, owner, runtime, "native_get")
         installIntHooks(tools, owner, runtime, "getInt")
-        installIntHooks(tools, owner, runtime, "native_get_int")
         installLongHooks(tools, owner, runtime, "getLong")
-        installLongHooks(tools, owner, runtime, "native_get_long")
     }
 
     private fun installStringHooks(
@@ -116,8 +112,9 @@ internal object SystemPropertiesSpoofer {
     }
 
     private fun mappedValue(key: String, runtime: HookRuntime): String? {
-        val config = runtime.config
-        val profile = runtime.profile
+        val state = runtime.snapshot
+        val config = state.config
+        val profile = state.profile
         return when {
             !config.enabled -> null
             config.isModelEnabled() && key in MODEL_PROPERTIES -> when (key) {
@@ -134,7 +131,9 @@ internal object SystemPropertiesSpoofer {
             }
             config.isSystemVersionEnabled() && key in VERSION_PROPERTIES -> when (key) {
                 "ro.build.version.release", "ro.build.version.release_or_codename" -> profile.osRelease
+                "ro.build.version.release_or_preview_display" -> profile.osRelease
                 "ro.build.version.sdk" -> profile.sdkInt.toString()
+                "ro.build.version.sdk_full" -> "${profile.sdkInt}.0"
                 "ro.build.version.security_patch" -> profile.securityPatch
                 "ro.build.version.incremental" -> profile.incremental
                 "ro.build.version.base_os" -> ""
@@ -164,6 +163,7 @@ internal object SystemPropertiesSpoofer {
     )
     private val VERSION_PROPERTIES = setOf(
         "ro.build.version.release", "ro.build.version.release_or_codename", "ro.build.version.sdk",
+        "ro.build.version.sdk_full", "ro.build.version.release_or_preview_display",
         "ro.build.version.security_patch", "ro.build.version.incremental", "ro.build.version.base_os"
     )
     private val FINGERPRINT_PROPERTIES = setOf(

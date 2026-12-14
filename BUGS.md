@@ -23,4 +23,23 @@
 | BUG-019 | 低 | 2026-12-14 | 演示 Activity 在 attachBaseContext 读取 Intent 崩溃 | 首次截图中出现 “Blank Pass has stopped” 弹窗，日志为 `intent` 为 null 的 NullPointerException | 启动 Debug DemoMainActivity 生成截图 | `attachBaseContext` 阶段 Intent 尚未注入 | 已修复：不在 attachBaseContext 读取 Intent，改为在 onCreate 中处理语言参数 |
 | BUG-020 | 低 | 2026-12-14 | 演示 Activity 覆盖配置时机错误 | 第二次截图仍出现闪退弹窗，日志为 `getResources() or getAssets() has already been called` | 再次启动 Debug DemoMainActivity | 在 `applyOverrideConfiguration` 前已经读取 Resources | 已修复：改用 `CompositionLocalProvider` 提供本地化 Context/Configuration，并重新截图确认正常 |
 
-> 当前无未修复 BUG。1.0.0 已完成 Xiaomi 13（Android 17 / SDK 37，LSPosed 2.2.1 / API 102）真机 Hook 验收；1.0.1 已完成中英文 UI、作者链接与新图标回归。架构性采集限制仍记录在 README 和 HANDOFF。
+| BUG-021 | 高 | 2026-12-14 | SystemProperties native Hook 引发 ART abort | 信息检测器进程被 ART native 方法检查终止 | Android 17 上作用域启用全部字段，读取系统属性 | Hook native_get 的 critical/native 重载后 ART 报 `Check failed: code != nullptr` | 已修复：移除直接 native getter Hook，保留公开 Java getter 与 deoptimize；最终检测器和酷安真机回归未再出现 ART abort |
+| BUG-022 | 高 | 2026-12-14 | 全局固定 UUID 导致酷安闪退或白屏 | 首页启动数秒后由 UMeng 异常处理器结束进程 | 酷安 16.5.1 启用全部字段后冷启动；仅关闭 UUID 即恢复首页 | 已捕获 Fragment not an active fragment 异常；全局固定 UUID 使 Fragment.mWho 冲突 | 已修复：仅识别身份用途调用链，其余随机 UUID 保持唯一；最终 APK 三次冷启动、栏目切换与滚动通过，检测器普通 UUID 为 100/100 唯一 |
+
+| BUG-023 | 中 | 2026-12-14 | UUID 调用链识别误判 LSPosed 桥接为系统调用 | 首轮修复不再导致酷安闪退，但检测器具名身份入口仍获得不同 UUID | 安装首轮修复，检测器调用 getInstallationUuid 两次 | 当前框架将 randomUUID 入口桥接生成为随机 android.location 类名，过早命中系统框架边界 | 已修复：先定位 randomUUID 入口，从其后的真实调用方识别身份用途；最终真机身份入口两次结果相同，重启保持稳定 |
+
+| BUG-024 | 高 | 2026-12-14 | 配置监听缺少强引用且运行时分两次发布状态 | 运行较久或并发更新后实时配置可能失效或读取新旧身份混合字段 | 注册监听后发生 GC，再切换字段或更新身份 | SharedPreferences 使用弱引用保存监听；config/profile 分别 volatile 写入且 Build apply 未串行 | 已修复：保留强引用，原子发布快照并串行应用 Build；GC 后字段开关与运行中重新生成身份真机通过；并发极端时序未压力测试 |
+| BUG-025 | 高 | 2026-12-14 | Secure Settings Cursor 读取存在漏拦截 | URI 单项查询、copyStringToBuffer 或 getBlob 可读到原始 Android ID | 使用 content://settings/secure/android_id 与 value 投影读取，再使用 Cursor 缓冲区或二进制读取 | 仅检查 selection 数组且只覆盖 getString；查询重载可能重复包裹 | 已修复：识别单项 URI 和 Bundle，避免重复包装；String/buffer/blob 真机返回同一虚拟值；数字转换入口完成代码审查 |
+| BUG-026 | 中 | 2026-12-14 | 设备标识格式混用 | getMeid 返回 15 位 IMEI；Google/Huawei 广告 ID 返回 32 位 MSA AAID | 作用域内调用上述 API | 共享 Getter/Telephony 映射未区分各 API 格式 | 已修复：MEID 为稳定 14 hex、广告 ID 为 v4 UUID，身份 JSON 不变；单测和真机通过，Google 路径由本地测试桩验证，Huawei 路径为静态审查 |
+| BUG-027 | 中 | 2026-12-14 | OAID 代理对象契约和缓存失效 | equals(self) 为 false；开关关闭后缓存代理的 String 方法返回 null | 缓存 MSA IIdentifier，然后关闭 OAID 并再次读取 | Object 方法被配置分支截断；虚拟代理无法在停用后访问原始 SDK 对象 | 已修复：Object 契约按对象身份处理；真机缓存供应器停用后保留虚拟值，不再 null，重新初始化或重启可恢复原始路径 |
+| BUG-028 | 中 | 2026-12-14 | 配置写入失败仍显示成功与后台操作异常未处理 | 服务未连接时总开关仍改变；Binder/写入失败可能导致界面崩溃或忙状态残留 | 未连接 LSPosed 时操作首页开关；写入或生成时服务失联 | 静默吞掉空 preferences，ViewModel 无失败处理，取消异常当普通错误 | 已修复：后台 Mutex 串行 commit、失败回滚受影响缓存键、成功才更新 UI，处理取消和失联；正常写入真机通过，Binder/磁盘故障分支仅静态审查 |
+| BUG-029 | 中 | 2026-12-14 | 手动刷新与作用域忙状态不可靠 | 安装/卸载应用后刷新仍显示旧列表；刷新可提前清除等待审批标记 | 缓存列表后安装应用并刷新；等待作用域审批期间刷新 | installedCache 从未失效；refresh 无条件清除 busyPackage | 已修复：手动刷新和恢复前台重建缓存，操作单独管理；正常刷新与作用域显示真机通过，安装卸载/审批中断时序未额外注入 |
+| BUG-030 | 低 | 2026-12-14 | 界面版本和保护状态文案写死 | 1.0.2 设置仍显示 1.0.1；暂停后顶栏仍显示实时保护启用 | 查看设置底部版本，关闭首页总开关 | 资源中硬编码版本；状态只判断连接未检查启用状态 | 已修复：读取 BuildConfig，连接和保护状态分别判断；最终真机设置显示 1.0.2、暂停/恢复顶栏正确 |
+
+| BUG-031 | 中 | 2026-12-14 | MSA UDID 与 OAID 字段开关互相干扰 | 关闭 UDID 但开启 OAID 时 MSA 仍获得虚拟 UDID，反向组合则漏拦截 UDID | 分别切换 OAID/UDID 并重新初始化 MSA | InitSdk 和接口默认方法只判断 OAID，全合成代理不能委托未保护字段 | 已修复：混合开关委托真实供应器，默认方法也按字段判断；两组开关的 MSA 测试桩真机通过，非抽象默认方法分支为静态审查 |
+| BUG-032 | 高 | 2026-12-14 | 新旧系统版本入口不一致 | SDK_INT 已虚拟但 SDK_INT_FULL、SDK 或预览版本显示仍暴露实际系统版本 | Android 16+ 中读取 SDK_INT_FULL / sdk_full 系统属性 | 版本字段集合遗漏新 API 和旧 SDK 字符串 | 已修复：补齐存在的版本字段和属性；真机虚拟 SDK 33/34 与完整编码和预览显示一致，关闭版本开关恢复实际系统版本 |
+
+| BUG-033 | 低 | 2026-12-14 | 演示身份模板字段矛盾 | Redmi 演示数据沿用 Google 品牌，Android 14 与 Android 13 指纹不一致 | 打开 Debug 演示身份详情核对字段 | copy 模板只更新部分字段 | 已修复：补齐品牌、系统和指纹字段；仅影响合成演示数据 |
+| BUG-034 | 低 | 2026-12-14 | 英文演示入口仍显示中文资源 | English 更新演示正文为英文，标题和按钮仍是中文 | 中文系统打开 DemoMainActivity，locale=en，screen=update-prompt | 新版 Compose 的 stringResource 从 LocalResources 读取，演示入口只覆盖 Context 和 Configuration | 已修复：同步提供本地化 Resources，英文弹窗标题、正文、按钮真机复测通过；仅影响 Debug 演示入口 |
+
+> 1.0.2 审查与核心回归已完成，详见 docs/REVIEW_v1.0.2.md。BUG-013 的旧 native Hook 方案已被 BUG-021 撤回。未实际注入的异常分支及架构性采集限制均不计为真机验证。

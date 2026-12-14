@@ -26,6 +26,7 @@
     <string name="status_protected">Protected</string>
     <string name="status_realtime">Live</string>
     <string name="status_realtime_protection">Real-time protection on</string>
+    <string name="status_protection_paused">Protection paused</string>
 
     <string name="label_android_id">Android ID</string>
     <string name="label_installation_uuid">Installation UUID</string>
@@ -101,7 +102,7 @@
     <string name="settings_toggle_android_id_title">Android ID</string>
     <string name="settings_toggle_android_id_desc">Intercept Settings.Secure and Secure Settings queries</string>
     <string name="settings_toggle_uuid_title">Local UUID</string>
-    <string name="settings_toggle_uuid_desc">Make UUID.randomUUID() return a stable installation UUID</string>
+    <string name="settings_toggle_uuid_desc">Return a stable virtual UUID for recognized installation or device identity generation; keep ordinary UUIDs unique</string>
     <string name="settings_toggle_udid_title">UDID / IMEI</string>
     <string name="settings_toggle_udid_desc">Handle Build.SERIAL, IMEI, MEID, and getSerial together</string>
     <string name="settings_toggle_oaid_title">OAID</string>
@@ -120,9 +121,9 @@
     <string name="settings_compat_title">Compatibility</string>
     <string name="settings_compat_subtitle">This determines which identifier paths the module can observe.</string>
     <string name="settings_compat_card_title">Java / LibXposed protection</string>
-    <string name="settings_compat_card_desc">Android ID, Build fields, UUID, Telephony, and common OAID SDKs are covered. Apps that call Native __system_property_get() directly, read low-level files, or use a fully private OAID implementation may bypass the module.</string>
+    <string name="settings_compat_card_desc">Covers Android ID, Build fields, recognized identity UUID generation, Telephony, and common OAID SDKs. Obfuscated or cached UUIDs, native property access, and private OAID implementations are not guaranteed to be covered.</string>
     <string name="settings_compat_sdk_desc">Virtual SDK versions are never newer than the real device, reducing the risk of calling APIs that do not exist.</string>
-    <string name="settings_version_title">%1$s 1.0.1</string>
+    <string name="settings_version_title">%1$s %2$s</string>
     <string name="settings_tech_line">Modern LibXposed API 102 · Material 3</string>
     <string name="settings_framework_waiting">Waiting for framework service</string>
     <string name="settings_author_label">Author</string>
@@ -146,6 +147,26 @@
     <string name="error_default_profile_write">Unable to write the default identity. Make sure LSPosed is connected.</string>
     <string name="error_generate_app_identity">Unable to generate an app identity</string>
     <string name="error_scope_update">Failed to update scope</string>
+    <string name="error_scope_not_approved">The requested app was not approved for this scope</string>
+    <string name="error_write_config">Failed to save configuration. Check the LSPosed connection.</string>
+    <string name="update_title">App updates</string>
+    <string name="update_current_version">Current version: %1$s</string>
+    <string name="update_checking">Checking the latest GitHub release…</string>
+    <string name="update_not_checked">Version not checked yet</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_current_latest">No update needed. Latest release: %1$s</string>
+    <string name="update_no_new_version">No update is needed</string>
+    <string name="update_auto_hint">Checks on startup. After a failed check or no update, automatic requests stop for the day. You can always check manually.</string>
+    <string name="update_last_checked">Last checked: %1$s</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_open_release">View release</string>
+    <string name="update_later">Later</string>
+    <string name="update_release_hint">Open the GitHub release page for details and downloads.</string>
+    <string name="update_error_network">Cannot connect to GitHub. You can retry manually later.</string>
+    <string name="update_error_rate_limit">GitHub is rate limiting requests. Please retry later.</string>
+    <string name="update_error_response">No valid release information was received. Please try again later.</string>
+    <string name="label_meid">MEID</string>
+    <string name="label_advertising_id">Advertising ID (GAID/HMS)</string>
     <string name="error_open_link">Unable to open the link</string>
     <string name="error_lsposed_manager_not_found">LSPosed Manager not found</string>
     <string name="message_enabled">Blank Pass enabled</string>

@@ -12,8 +12,11 @@ internal object TelephonySpoofer {
                     method.name in IMEI_METHODS && method.returnType == String::class.java
                 },
                 idPrefix = "telephony-imei"
-            ) { chain, _ ->
-                if (runtime.config.isUdidEnabled()) runtime.profile.udid else chain.proceed()
+            ) { chain, method ->
+                val state = runtime.snapshot
+                if (state.config.isUdidEnabled()) {
+                    if (method.name == "getMeid") state.meid else state.profile.udid
+                } else chain.proceed()
             }
 
             tools.hookMethods(

@@ -8,6 +8,17 @@ import org.junit.Test
 
 class VirtualIdentityGeneratorTest {
     @Test
+    fun telephonyAndAdvertisingIdentifiersUseTheirOwnApiFormats() {
+        val profile = VirtualIdentityGenerator.generateDeterministic("com.example.formats", actualSdk = 37)
+        assertTrue(profile.meid.matches(Regex("[0-9A-F]{14}")))
+        val advertisingId = java.util.UUID.fromString(profile.advertisingId)
+        assertEquals(4, advertisingId.version())
+        assertEquals(2, advertisingId.variant())
+        assertNotEquals(profile.oaid, profile.advertisingId)
+        assertEquals(32, profile.aaid.length)
+    }
+
+    @Test
     fun generatedProfileIsPlausible() {
         val profile = VirtualIdentityGenerator.generate("com.example.app", actualSdk = 35)
 

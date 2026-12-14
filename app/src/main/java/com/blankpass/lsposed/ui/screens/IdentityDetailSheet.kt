@@ -100,10 +100,12 @@ fun IdentityDetailSheet(
                     InfoRow(stringResource(R.string.label_android_id), profile.androidId, monospace = true)
                     InfoRow(stringResource(R.string.label_installation_uuid), profile.installationUuid, monospace = true)
                     InfoRow(stringResource(R.string.label_udid), profile.udid, monospace = true)
+                    InfoRow(stringResource(R.string.label_meid), profile.meid, monospace = true)
                     InfoRow(stringResource(R.string.label_serial), profile.serial, monospace = true)
                     InfoRow(stringResource(R.string.label_oaid), profile.oaid, monospace = true)
                     InfoRow("VAID", profile.vaid, monospace = true)
                     InfoRow("AAID", profile.aaid, monospace = true)
+                    InfoRow(stringResource(R.string.label_advertising_id), profile.advertisingId, monospace = true)
 
                     DetailGroup(stringResource(R.string.identity_group_system))
                     InfoRow(stringResource(R.string.label_system_version), profile.osRelease, emphasize = true)

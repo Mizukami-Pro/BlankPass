@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,12 +61,13 @@ fun AppsScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val apps = state.snapshot.apps
-    val filtered = apps.filter { app ->
-        query.isBlank() ||
-            app.label.contains(query, ignoreCase = true) ||
-            app.packageName.contains(query, ignoreCase = true)
+    val filtered = remember(apps, query) {
+        apps.filter { app ->
+            query.isBlank() || app.label.contains(query, ignoreCase = true) ||
+                app.packageName.contains(query, ignoreCase = true)
+        }
     }
-    val scopedCount = apps.count { it.isScoped }
+    val scopedCount = remember(apps) { apps.count { it.isScoped } }
 
     LazyColumn(
         modifier = modifier,

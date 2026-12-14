@@ -6,7 +6,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/Mizukami-Pro/BlankPass)](https://github.com/Mizukami-Pro/BlankPass/releases/latest)
 [![LSPosed API](https://img.shields.io/badge/LSPosed%20API-102-3DDC84)](https://github.com/LSPosed/LSPosed)
 
-Blank Pass is a modern LSPosed / LibXposed privacy module for Android. It works only inside the scopes selected by the user and supplies each scoped app with a stable, internally consistent virtual device identity. When an app reads Android ID, a locally generated UUID, UDID/IMEI, OAID, device model, system version, or device fingerprint, it receives the module's pre-generated virtual values instead of the real device identifiers.
+Blank Pass is a modern LSPosed / LibXposed privacy module for Android. It generates and stores a stable, internally consistent virtual device identity for each selected app. Within the paths listed below, Android ID, identity-generation UUIDs, UDID/IMEI, OAID, model, system version, and fingerprint receive virtual values. Device and OS combinations come from built-in templates; identifier strings are randomly generated in the expected format and saved for subsequent reads.
 
 > All device models, Android IDs, UUIDs, IMEIs, OAIDs, and fingerprints shown in the screenshots are demo data. They are not taken from a real device.
 
@@ -19,6 +19,7 @@ Author: **水上优择** · [Coolapk](https://www.coolapk.com/u/3814272) · [Git
 - **Field-level control**: seven switches independently control Android ID, installation UUID, UDID/IMEI, OAID, device model, system version, and device fingerprint.
 - **Live updates**: field changes and identity regeneration are propagated through Remote Preferences and can reach running target processes.
 - **Material 3 UI**: dynamic color, dark mode, long-press field copying, and automatic Chinese/English localization.
+- **Update checks**: check GitHub stable releases on startup, stop automatic retries for the day after failure or no update, retry manually, and open releases in the default browser.
 - **Modern LSPosed API**: built on LibXposed API 102, not legacy XposedBridge.
 - **Auditable and open source**: the full source is released under GPL-3.0-only, and the companion verification tool is separately open-sourced.
 
@@ -56,9 +57,15 @@ The Settings page lets you disable one category at a time:
 
 Turning off one field does not disable the other virtual fields.
 
+A synthetic MSA supplier already cached by an app retains its last virtual values after protection is disabled, avoiding unexpected null returns. Reinitialize the SDK or restart the app to obtain the original supplier. Mixed field settings delegate unprotected values to the real supplier.
+
 ### 4. Chinese/English UI and dark mode
 
 The app name and UI follow the system language and display as “空白通行证” or “Blank Pass”. The UI supports dark mode, dynamic color, and long-press copying. The Settings page includes the author card and links to Coolapk and GitHub.
+
+### 5. Update checks
+
+On startup or resume, Blank Pass checks this repository's latest stable GitHub Release. After a failed connection or no newer version, the result is saved by local calendar date and automatic requests stop for that day. A new day permits another check. The Settings button always permits a manual retry. When an update is found, a prompt shows its version and notes; confirmation opens the Release page in the default browser for the user to download. There are no background APK downloads or installations, and device identity data is not sent to the update endpoint.
 
 ## Screenshots
 
@@ -101,14 +108,15 @@ The identity sheet shows the complete set of values the target app will see. Lon
 | Identifier | Intercepted paths |
 |---|---|
 | Android ID | `Settings.Secure.getString`, `getStringForUser`, and Secure Settings ContentResolver query wrappers |
-| Local UUID | `UUID.randomUUID()` |
-| UDID / IMEI | `Build.SERIAL`, `Build.getSerial()`, `TelephonyManager.getDeviceId/getImei/getMeid/getSerial` |
+| Local UUID | `UUID.randomUUID()` within recognized identity-generation call chains such as `getInstallationId/getInstallationUuid/getDeviceId/getDeviceUuid/getUdid`; ordinary page, task, and request UUIDs remain random and unique |
+| UDID / IMEI | `Build.SERIAL`, `Build.getSerial()`, `TelephonyManager.getDeviceId/getImei/getMeid/getSerial`; MEID uses 14 hexadecimal characters |
 | Serial number | Build fields, Telephony serials, and SystemProperties serial properties |
 | OAID | MSA `IIdentifier`, `MdidSdkHelper.InitSdk` callback proxy, and common vendor OAID/VAID/AAID classes |
+| Advertising ID | Known Google / Huawei `AdvertisingIdClient.Info.getId()` returns a standard UUID; MSA AAID remains 32 hexadecimal characters |
 | Device model | `Build.MANUFACTURER/BRAND/MODEL/DEVICE/PRODUCT/BOARD/HARDWARE` |
-| Android version | `Build.VERSION.RELEASE/SDK_INT/SECURITY_PATCH/INCREMENTAL` |
+| Android version | `Build.VERSION.RELEASE/SDK_INT/SDK/SDK_INT_FULL/RELEASE_OR_PREVIEW_DISPLAY/SECURITY_PATCH/INCREMENTAL`, where present |
 | Device fingerprint | `Build.FINGERPRINT/ID/DISPLAY` |
-| Java properties | `android.os.SystemProperties.get/getInt/getLong` and the corresponding native getters |
+| Java properties | `android.os.SystemProperties.get/getInt/getLong` (native getters are not directly hooked, avoiding ART aborts) |
 
 ## How it works
 
@@ -127,7 +135,7 @@ The identity sheet shows the complete set of values the target app will see. Lon
 
 ## Installation
 
-1. Download `BlankPass-v1.0.1.apk` from [GitHub Releases](https://github.com/Mizukami-Pro/BlankPass/releases/latest).
+1. Download the matching `BlankPass-v*.apk` from [GitHub Releases](https://github.com/Mizukami-Pro/BlankPass/releases/latest).
 2. Install the APK, open LSPosed Manager, and enable “空白通行证 / Blank Pass”.
 3. Open the module and wait until the home screen shows “LSPosed connected”.
 4. Enable the target app on the Apps page, or select it manually in LSPosed Manager.
@@ -140,7 +148,7 @@ The identity sheet shows the complete set of values the target app will see. Lon
 The verification app used for device testing is available as a separate open-source repository:
 
 - Repository: [Mizukami-Pro/BlankPass-TestTarget](https://github.com/Mizukami-Pro/BlankPass-TestTarget)
-- Functions: reads Android ID, Build fields, UUID, Serial, Telephony, SystemProperties, and an MSA OAID test stub
+- Functions: Android ID including Cursor reads, full version fields, identity UUIDs / ordinary UUID uniqueness, Serial, IMEI / MEID, SystemProperties, and MSA / advertising ID stubs. Stubs do not establish coverage of the real Google SDK or every vendor SDK.
 - Usage: add the verifier to the Blank Pass scope, then compare its report before and after protection
 
 | Outside the scope | After adding to the scope and restarting |
@@ -150,6 +158,7 @@ The verification app used for device testing is available as a separate open-sou
 ## Known limitations
 
 - Android does not define a single OAID standard. Blank Pass covers MSA and common vendor SDKs, but completely private or native-only OAID implementations may bypass it.
+- UUID protection covers recognizable device or installation identity-generation paths. Obfuscated methods, unknown wrappers, and previously stored UUIDs are not guaranteed to be covered. Ordinary random UUIDs contain no real device data and retain their uniqueness to prevent page identity collisions and request errors.
 - If an app calls NDK `__system_property_get()` directly, reads low-level files, talks to system services over Binder, or uses server-side identity data, Java-layer hooks cannot guarantee coverage.
 - Changing `Build.VERSION.SDK_INT` affects an app's compatibility decisions. The generator only selects a virtual SDK that is not newer than the real device, but some apps may still behave unexpectedly.
 - Virtual identities are a privacy tool, not a guarantee against every side channel. Do not use this project to bypass banking, DRM, risk-control systems, or terms of service.
@@ -157,9 +166,11 @@ The verification app used for device testing is available as a separate open-sou
 
 ## Compatibility and verification
 
-- Real-device Hook verification completed on Xiaomi 13, Android 17 / SDK 37, LSPosed 2.2.1 / API 102.
-- Chinese/English UI, dark mode, identity details, and the launcher icon were verified on an Android 8.1 / API 27 emulator.
-- Five unit tests pass; Debug and Release builds pass; Lint reports 0 errors and only non-blocking warnings.
+- Version 1.0.2 Debug passed core device regression on Xiaomi 13, Android 17 / SDK 37, LSPosed 2.2.1 / API 102: three Coolapk 16.5.1 cold starts, tab switching and scrolling, verifier virtual values, and identity regeneration in a running process.
+- Chinese/English update prompts, same-day suppression after failure, manual retry, and default-browser navigation were checked on device. The newer-version prompt uses explicitly labeled synthetic data; next-day retries and version ordering are covered by behavior tests.
+- Android 8.1 / API 27 emulator checks of bilingual UI, dark mode, identity details, and icons are from 1.0.1; old-system hooks were not revalidated in this round.
+- Ten unit tests pass; Debug and Release builds pass; Lint reports 0 errors and 15 warnings. Release signing was verified; the test device retains its existing Debug signature and was not switched to Release.
+- See the [1.0.2 review report](docs/REVIEW_v1.0.2.md) for scope, evidence, and limitations.
 - The published APK is signed with a dedicated release keystore. Certificate SHA-256: `554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`.
 
 ## Build
@@ -181,6 +192,7 @@ app/src/main/java/com/blankpass/lsposed/
 ├── data/           # XposedService, scope, and UI data layer
 ├── hook/           # LibXposed API 102 entry point and identifier hooks
 ├── identity/       # Device templates, identity generator, and JSON mapping
+├── update/         # GitHub checks, date gating, and version comparison
 └── ui/             # Compose Material 3 screens and theme
 
 app/src/main/res/
@@ -191,15 +203,14 @@ app/src/main/res/
 └── drawable/           # Monochrome icon and graphics
 
 docs/screenshots/       # Documentation screenshots
-test-target/            # Moved to a separate repository
 ```
 
 ## Release information
 
-- Latest version: `1.0.1 (2)`
+- Current version: `1.0.2 (3)`
 - Release: <https://github.com/Mizukami-Pro/BlankPass/releases/latest>
-- APK SHA-256: `8F6E61C700267D3A2E7633C6F7F31D885D6C0BAE29D1D73CBF7A39297F5084D8`
-- Checksum file is attached to the GitHub Release
+- Version 1.0.2 Release APK SHA-256: `1883D38A7C2895DD0ABA6DEA2E54243A9A2E23AFD5D1DA87DA6A865066C048C6`
+- Release APK checksum: `dist/SHA256.txt`, attached to the Release; local Debug checksums are also recorded in `dist/SHA256-v1.0.2.txt`
 - Companion verifier: <https://github.com/Mizukami-Pro/BlankPass-TestTarget>
 
 ## License

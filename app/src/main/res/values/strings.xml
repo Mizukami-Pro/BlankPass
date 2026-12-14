@@ -26,6 +26,7 @@
     <string name="status_protected">已保护</string>
     <string name="status_realtime">实时生效</string>
     <string name="status_realtime_protection">实时保护已启用</string>
+    <string name="status_protection_paused">保护已暂停</string>
 
     <string name="label_android_id">Android ID</string>
     <string name="label_installation_uuid">安装 UUID</string>
@@ -101,7 +102,7 @@
     <string name="settings_toggle_android_id_title">Android ID</string>
     <string name="settings_toggle_android_id_desc">拦截 Settings.Secure 与 Secure Settings 查询</string>
     <string name="settings_toggle_uuid_title">本地生成 UUID</string>
-    <string name="settings_toggle_uuid_desc">让 UUID.randomUUID() 返回稳定的安装 UUID</string>
+    <string name="settings_toggle_uuid_desc">已识别的安装或设备身份生成调用返回稳定虚拟 UUID，普通随机 UUID 保持唯一</string>
     <string name="settings_toggle_udid_title">UDID / IMEI</string>
     <string name="settings_toggle_udid_desc">统一处理 Build.SERIAL、IMEI、MEID 和 getSerial</string>
     <string name="settings_toggle_oaid_title">OAID</string>
@@ -120,9 +121,9 @@
     <string name="settings_compat_title">兼容性说明</string>
     <string name="settings_compat_subtitle">这部分决定模块能看见哪些采集路径。</string>
     <string name="settings_compat_card_title">Java / LibXposed 层保护</string>
-    <string name="settings_compat_card_desc">Android ID、Build 字段、UUID、Telephony 和常见 OAID SDK 已覆盖。应用若直接调用 Native __system_property_get()、读取底层文件或使用完全私有 OAID 实现，可能绕过模块。</string>
+    <string name="settings_compat_card_desc">覆盖 Android ID、Build 字段、可识别的身份 UUID 生成入口、Telephony 和常见 OAID SDK。混淆或已缓存的 UUID、Native 属性读取与私有 OAID 实现不保证覆盖。</string>
     <string name="settings_compat_sdk_desc">虚拟 SDK 版本只选择不高于真实设备的版本，避免应用误调用不存在的系统 API。</string>
-    <string name="settings_version_title">%1$s 1.0.1</string>
+    <string name="settings_version_title">%1$s %2$s</string>
     <string name="settings_tech_line">现代 LibXposed API 102 · Material 3</string>
     <string name="settings_framework_waiting">等待框架服务</string>
     <string name="settings_author_label">作者</string>
@@ -148,6 +149,26 @@
     <string name="error_default_profile_write">无法写入默认身份，请确认 LSPosed 已连接</string>
     <string name="error_generate_app_identity">无法生成应用身份</string>
     <string name="error_scope_update">作用域更新失败</string>
+    <string name="error_scope_not_approved">本次请求未批准该应用的作用域</string>
+    <string name="error_write_config">保存配置失败，请确认 LSPosed 连接正常</string>
+    <string name="update_title">检查更新</string>
+    <string name="update_current_version">当前版本：%1$s</string>
+    <string name="update_checking">正在连接 GitHub 检查正式版本…</string>
+    <string name="update_not_checked">尚未检查版本</string>
+    <string name="update_available">发现新版本 %1$s</string>
+    <string name="update_current_latest">无需更新，最新正式版为 %1$s</string>
+    <string name="update_no_new_version">当前版本无需更新</string>
+    <string name="update_auto_hint">启动时自动检查；连接失败或没有更新，当天不再自动请求。仍可随时手动检查。</string>
+    <string name="update_last_checked">上次检查：%1$s</string>
+    <string name="update_check_now">手动检查</string>
+    <string name="update_open_release">查看 Release</string>
+    <string name="update_later">稍后</string>
+    <string name="update_release_hint">前往 GitHub Release 页面查看更新说明并下载。</string>
+    <string name="update_error_network">暂时无法连接 GitHub，可稍后手动重试。</string>
+    <string name="update_error_rate_limit">GitHub 暂时限制了请求，请稍后手动重试。</string>
+    <string name="update_error_response">未取得有效的正式版本信息，可稍后重试。</string>
+    <string name="label_meid">MEID</string>
+    <string name="label_advertising_id">广告 ID (GAID/HMS)</string>
     <string name="error_open_link">无法打开链接</string>
     <string name="error_lsposed_manager_not_found">未找到 LSPosed 管理器</string>
     <string name="message_enabled">空白通行证已开启</string>

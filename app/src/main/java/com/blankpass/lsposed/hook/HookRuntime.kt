@@ -6,6 +6,7 @@ import com.blankpass.lsposed.config.ProtectionConfig
 import com.blankpass.lsposed.identity.IdentityProfile
 import com.blankpass.lsposed.identity.IdentityProfileJson
 import com.blankpass.lsposed.identity.VirtualIdentityGenerator
+import java.util.UUID
 
 /**
  * Mutable, process-local view of the Remote Preferences. Hooks always read from this object so
@@ -16,28 +17,47 @@ internal class HookRuntime(
     val actualSdkInt: Int,
     private val preferences: SharedPreferences?
 ) {
-    @Volatile
-    var config: ProtectionConfig = ProtectionConfig.DEFAULTS
-        private set
+    data class Snapshot(
+        val config: ProtectionConfig,
+        val profile: IdentityProfile,
+        val installationUuid: UUID = UUID.fromString(profile.installationUuid),
+        val meid: String = profile.meid,
+        val advertisingId: String = profile.advertisingId
+    )
+
+    private val fallbackProfile by lazy { VirtualIdentityGenerator.generateDeterministic(packageName, actualSdkInt) }
+    private var profileRaw: String? = null
+    private var cachedProfile: IdentityProfile? = null
+    private var cachedSnapshot: Snapshot? = null
 
     @Volatile
-    var profile: IdentityProfile = VirtualIdentityGenerator.generateDeterministic(packageName, actualSdkInt)
+    var snapshot: Snapshot = readSnapshot()
         private set
 
-    init {
-        refresh()
-    }
+    val config: ProtectionConfig get() = snapshot.config
+    val profile: IdentityProfile get() = snapshot.profile
 
     @Synchronized
-    fun refresh() {
-        config = ProtectionConfig.from(preferences)
-        val raw = preferences?.getString(PrefKeys.profileKey(packageName), null)
-            ?: preferences?.getString(PrefKeys.DEFAULT_PROFILE, null)
-        val loaded = IdentityProfileJson.decode(raw)
-        profile = if (loaded != null && loaded.sdkInt <= actualSdkInt) {
-            loaded
-        } else {
-            VirtualIdentityGenerator.generateDeterministic(packageName, actualSdkInt)
+    fun refresh(): Boolean {
+        val next = readSnapshot()
+        if (next.config == snapshot.config && next.profile == snapshot.profile) return false
+        snapshot = next
+        return true
+    }
+
+    private fun readSnapshot(): Snapshot {
+        val values = preferences?.all.orEmpty()
+        val raw = values[PrefKeys.profileKey(packageName)] as? String
+            ?: values[PrefKeys.DEFAULT_PROFILE] as? String
+        if (cachedProfile == null || raw != profileRaw) {
+            profileRaw = raw
+            cachedProfile = IdentityProfileJson.decode(raw)?.takeIf { it.sdkInt <= actualSdkInt }
+                ?: fallbackProfile
         }
+        val profile = checkNotNull(cachedProfile)
+        val config = ProtectionConfig.from(values)
+        val previous = cachedSnapshot
+        return (if (previous?.profile == profile) previous.copy(config = config) else Snapshot(config, profile))
+            .also { cachedSnapshot = it }
     }
 }

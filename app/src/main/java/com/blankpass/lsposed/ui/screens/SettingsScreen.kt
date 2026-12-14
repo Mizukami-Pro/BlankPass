@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.blankpass.lsposed.R
+import com.blankpass.lsposed.BuildConfig
 import com.blankpass.lsposed.config.PrefKeys
 import com.blankpass.lsposed.identity.IdentityProfile
 import com.blankpass.lsposed.ui.MainViewModel
@@ -39,6 +40,7 @@ import com.blankpass.lsposed.ui.components.MonogramAvatar
 import com.blankpass.lsposed.ui.components.SectionHeader
 import com.blankpass.lsposed.ui.components.StatusPill
 import com.blankpass.lsposed.ui.components.ToggleRow
+import com.blankpass.lsposed.ui.components.UpdateCard
 
 private data class ToggleSpec(
     val key: String,
@@ -55,6 +57,8 @@ fun SettingsScreen(
     onRefresh: () -> Unit,
     onOpenLsposed: () -> Unit,
     onOpenUrl: (String) -> Unit,
+    onCheckUpdate: () -> Unit = {},
+    onOpenRelease: (String) -> Unit = onOpenUrl,
     modifier: Modifier = Modifier
 ) {
     val snapshot = state.snapshot
@@ -186,9 +190,8 @@ fun SettingsScreen(
             }
         }
 
-        item {
-            AboutCard(onOpenUrl = onOpenUrl)
-        }
+        item { UpdateCard(state.update, onCheckUpdate, onOpenRelease) }
+        item { AboutCard(onOpenUrl = onOpenUrl) }
     }
 }
 
@@ -203,7 +206,7 @@ private fun AboutCard(onOpenUrl: (String) -> Unit) {
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(
-                stringResource(R.string.settings_version_title, appName),
+                stringResource(R.string.settings_version_title, appName, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )

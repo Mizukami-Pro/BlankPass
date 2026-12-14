@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.blankpass.lsposed.R
 import com.blankpass.lsposed.identity.IdentityProfile
@@ -52,6 +54,7 @@ import com.blankpass.lsposed.ui.screens.HomeScreen
 import com.blankpass.lsposed.ui.screens.IdentityDetailSheet
 import com.blankpass.lsposed.ui.screens.SettingsScreen
 import com.blankpass.lsposed.ui.theme.BlankPassTheme
+import com.blankpass.lsposed.ui.components.UpdatePrompt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +83,10 @@ private fun BlankPassRoot(viewModel: MainViewModel = viewModel()) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var selectedIdentity by remember { mutableStateOf<SelectedIdentity?>(null) }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onResume()
+    }
+
     LaunchedEffect(Unit) {
         viewModel.messages.collect { message ->
             snackbarHostState.showSnackbar(message.text)
@@ -102,7 +109,11 @@ private fun BlankPassRoot(viewModel: MainViewModel = viewModel()) {
                     Column {
                         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                         Text(
-                            if (state.connected) stringResource(R.string.status_realtime_protection) else stringResource(R.string.status_waiting_lsposed),
+                            stringResource(when {
+                                !state.connected -> R.string.status_waiting_lsposed
+                                state.snapshot.config.enabled -> R.string.status_realtime_protection
+                                else -> R.string.status_protection_paused
+                            }),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -173,7 +184,9 @@ private fun BlankPassRoot(viewModel: MainViewModel = viewModel()) {
                         onOpenDefaultProfile = { selectedIdentity = SelectedIdentity(null, defaultIdentityLabel) },
                         onRefresh = viewModel::refresh,
                         onOpenLsposed = { openLsposedManager(context) },
-                        onOpenUrl = { openUrl(context, it) }
+                        onOpenUrl = { openUrl(context, it) },
+                        onCheckUpdate = { viewModel.checkUpdates() },
+                        onOpenRelease = { openReleasePage(context, it) }
                     )
                 }
             }
@@ -191,6 +204,28 @@ private fun BlankPassRoot(viewModel: MainViewModel = viewModel()) {
             }
         )
     }
+    val release = state.update.release
+    if (state.update.showPrompt && release != null) {
+        UpdatePrompt(release, viewModel::dismissUpdatePrompt, onOpen = {
+            viewModel.dismissUpdatePrompt()
+            openReleasePage(context, release.pageUrl)
+        })
+    }
+}
+
+internal fun openReleasePage(context: Context, url: String) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        // Resolve a neutral HTTPS page to prefer the user's default browser over GitHub app links.
+        val browser = context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")).addCategory(Intent.CATEGORY_BROWSABLE),
+            android.content.pm.PackageManager.MATCH_DEFAULT_ONLY
+        )?.activityInfo
+        if (browser != null && browser.packageName != "android" &&
+            !browser.packageName.contains("intentresolver")) intent.setPackage(browser.packageName)
+        if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }.onFailure { Toast.makeText(context, R.string.error_open_link, Toast.LENGTH_SHORT).show() }
 }
 
 private fun openLsposedManager(context: Context) {

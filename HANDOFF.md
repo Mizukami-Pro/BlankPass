@@ -243,9 +243,8 @@ Android 17 的 `sun.misc.Unsafe` 不再提供 `staticFieldBase/staticFieldOffset
 `SystemPropertiesSpoofer` 使用 boot classloader 加载 `android.os.SystemProperties`，并在安装 Hook 前调用 `deoptimize`：
 
 - `get` / `getInt` / `getLong`
-- `native_get` / `native_get_int` / `native_get_long`
 
-因此 Java 反射和常见 native getter 路径都能返回虚拟属性。直接调用 NDK `__system_property_get()` 的路径仍不在保证范围。
+1.0.2 已移除直接 `native_get/native_get_int/native_get_long` Hook：Android 17 实测会引发 ART abort。Java 公开 getter 路径经 deoptimize 后仍返回虚拟属性；直接 native getter 或 NDK `__system_property_get()` 不在保证范围。第 11 节为早期版本历史记录，本次验收以第 20 节和审查报告为准。
 
 ### 12.3 OAID
 
@@ -342,3 +341,58 @@ cd D:\BlankPass-TestTarget
 - Release 资产：`BlankPass-v1.0.1.apk`、`SHA256.txt`
 - 签名：专用 release keystore，证书 SHA-256 为 `554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`
 - 私钥和 `keystore.properties` 位于 `release-signing/`，已排除在 Git 之外，必须离线备份且不得公开
+
+## 17. 2026-12-14 酷安闪退修复接手
+
+- 目标：解决作用域内酷安 16.5.1 启动闪退或白屏，保留虚拟身份与其他字段保护。
+- 设备：Xiaomi 13，ADB `<DEVICE_SERIAL>`，Android 17 / SDK 37，KernelSU root，LSPosed 2.2.1 / API 102。
+- 现场：模块原为 Debug 签名，使用覆盖安装保留 Remote Preferences、作用域和用户身份，不卸载。
+- 已发现两个问题：直接 Hook SystemProperties native getter 引发 ART abort；全局固定 UUID 使酷安启动失败。
+- 2026-12-14 字段隔离：系统版本关闭仍失败；系统版本重新开启、仅关闭 UUID 后首页完整加载。证据在本地 `artifacts/coolapk-version-off.log` 与 `artifacts/coolapk-uuid-off.log`。
+- 实施顺序：先临时记录被 UMeng 吞掉的异常确认根因，再仅对设备/安装身份采集调用返回稳定 UUID，普通随机 UUID 保持唯一性；公开 Java 属性方法保留 deoptimize，去除不安全 native Hook。
+- 核心验收：所有字段开启下酷安至少三次冷启动成功；首页加载、切换栏目、滚动及详情可用；信息检测器仍返回虚拟身份，普通 UUID 调用保持随机，系统属性查询不再触发 ART abort。
+- 完成后更新 BUGS、双语说明与变更记录，运行单测、Debug/Release 编译和 Lint。当前任务不主动发布 GitHub。
+
+## 18. 2026-12-14 全代码审查与 1.0.2 交付
+
+用户追加授权：酷安修复后复盘全部代码，检查并修复 BUG、优化性能，交付版本为 1.0.2。当前已设置 versionName=1.0.2、versionCode=3。
+
+审查范围：主项目全部手写源码与配置、Hook 安装/调用、Remote Preferences 同步和并发、身份数据生成/解析、作用域/错误处理、Compose UI 状态、生命周期。配套检测器独立仓库只维护本次核心回归探针。不会合并项目。
+
+实施逻辑：以真机已通过的酷安/检测器行为作为基线，完整读码，按严重程度记录可证实问题，再实施有依据的小范围修复。性能优化优先减少高频 Hook 的重复工作和主线程阻塞，避免改变身份稳定性与字段开关语义。身份模板、用户配置、Release 签名密钥保持兼容。
+
+验收方法：真实用户可感知的酷安启动/页面交互、虚拟信息返回、配置切换与身份更新、作用域添加/移除；现有身份生成测试、Debug/Release 编译与 Lint 负责语法和静态回归。补充测试仅覆盖确认的核心缺陷，不堆砌实现自检。真实设备截图和日志仅保留 artifacts，不加入公开演示文档。
+
+交付：修复与审查说明、BUGS/HANDOFF/双语 README/CHANGELOG、1.0.2 正式签名 APK 和 SHA256；测试机保留相同 Debug 签名覆盖安装避免卸载丢失身份。审查交付完成后，用户已授权将新版推送 GitHub。
+
+## 19. 检查更新需求与实现计划
+
+用户确认：启动时自动检查 GitHub 正式版；连接失败或没有更新时，按设备本地日期在当天停止自动检查；手动检查始终可用；发现更新通过系统浏览器跳转 Release 页面。
+
+实现：独立的更新检查器与本地 SharedPreferences 记录，不使用目标应用身份或 LSPosed Remote Preferences。HTTPS 请求固定公开仓库 releases/latest，超时、限流、非法响应显示本地化状态。请求开始即记录安静日期，失败/无更新保留；有更新清除持久抑制日期并缓存版本，同一前台会话不重复弹窗。手动调用跳过日期门控。
+
+界面：设置页版本卡片上方提供检查状态、当前/最新版本、手动检查按钮和 Release 入口；发现新版提示确认打开。后台线程执行网络操作，当前版本取 BuildConfig。前后台日期变化后可再次自动检查，不因 LSPosed 未连接而阻止检查。
+
+验证：版本排序、网络失败/无更新的单日抑制、手动强制重试、跨日重试采用可替换存储与请求器的行为测试；真机连接真实 GitHub 正式版，重复启动确认无额外请求，手动检查确认会重新请求。比当前版本更新的分支使用模拟响应验证，不伪造公开 Release。
+
+## 20. 1.0.2 最终交付状态（2026-12-14）
+
+审查与核心回归已完成，详细结论及证据见 `docs/REVIEW_v1.0.2.md`，BUG-021～034 的状态已更新。第 11～16 节属于历史记录，当前实现和交付以本节为准。
+
+- 版本：1.0.2 (3)。最终统一构建通过，10 个单测全部通过；Lint 0 errors / 15 warnings。
+- 酷安 16.5.1：最终 Debug 下三次冷启动、热榜切换和滚动通过，未再出现原 Fragment 异常或 native abort。本轮较早修复包也验证了帖子详情。
+- 检测器：身份 UUID 稳定、普通 UUID 100/100 唯一、Cursor 和完整 SDK 格式正常，GC 后在相同 PID 内重新生成身份实时生效。仅检测器专属身份重新生成；酷安和默认身份保持原值。
+- 更新：失败后当天两次进程重启无重复请求，手动重试成功；中英文合成新版弹窗和系统默认 Via 浏览器跳转通过，跨日由行为单测覆盖。
+- 运行配置：作用域保留酷安和检测器，总开关和七项保护恢复开启。设备沿用 Debug 签名覆盖安装，没有卸载。
+- Release：`dist/BlankPass-v1.0.2.apk`，SHA-256 `1883D38A7C2895DD0ABA6DEA2E54243A9A2E23AFD5D1DA87DA6A865066C048C6`。
+- 测试机兼容包：`dist/BlankPass-v1.0.2-debug.apk`，SHA-256 `209D082D81432DDACAA7119AB9C4EDA15B1E6C98E8927DCBA7AF6D17A1289C7C`；与设备安装 base.apk 哈希相同。
+- Release 使用原专用证书，已验证签名；测试机为避免签名冲突未安装 Release。不要卸载模块来切换签名。
+- 用户已授权 GitHub 发布：模块 v1.0.2、独立检测器 v1.0.1。发布使用经过验收的 Release APK 和校验文件；Debug 包仅供本地测试，真实测试日志和截图不上传。远端发布结果需以 GitHub 标签、Release 和资产校验为准。
+
+## 21. GitHub 发布流程（2026-12-14）
+
+已核对两个 origin 均属于 Mizukami-Pro，发布前本地 main 与远端 main 无差异。Git 直连曾被重置，本次使用本机已启用的系统代理 127.0.0.1:7890，通过单次命令的 http.proxy 参数连接；不改全局 Git 配置。
+
+模块新增 `RELEASE_NOTES_v1.0.2.md`，检测器新增 `RELEASE_NOTES_v1.0.1.md`，均包含中英说明。流程为提交源码、建立对应版本标签、推送 main 和标签，创建 Release 草稿并上传正式签名 APK 与 SHA256.txt，核对资产后转为正式发布。最终检查 GitHub latest API、标签提交和下载资产摘要。自动更新只识别正式 Release，因此草稿阶段不会通知用户。
+
+后续修改应继续维护双语资源、BUGS 和审查边界。不要恢复全局固定 UUID 或 native SystemProperties Hook；不要把测试桩和合成新版演示写成真实 SDK / 已发布版本的验证。

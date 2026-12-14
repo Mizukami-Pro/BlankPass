@@ -13,7 +13,7 @@ internal class BuildSpoofer(
     private val runtime: HookRuntime,
     private val logger: HookLogger
 ) {
-    private data class FieldSlot(val field: Field, val original: Any?)
+    private data class FieldSlot(val field: Field, val original: Any?, var applied: Any? = original)
 
     private val slots = linkedMapOf<String, FieldSlot>()
     private val hiddenApiExempted: Boolean = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
@@ -41,7 +41,7 @@ internal class BuildSpoofer(
         }
     }
     private val access = StaticFieldAccess(logger)
-    private var warned = false
+    private val warnings = mutableSetOf<String>()
 
     init {
         register("Build.MANUFACTURER", Build::class.java, "MANUFACTURER")
@@ -66,6 +66,9 @@ internal class BuildSpoofer(
         register("Version.RELEASE", versionClass, "RELEASE")
         register("Version.RELEASE_OR_CODENAME", versionClass, "RELEASE_OR_CODENAME")
         register("Version.SDK_INT", versionClass, "SDK_INT")
+        register("Version.SDK", versionClass, "SDK")
+        register("Version.SDK_INT_FULL", versionClass, "SDK_INT_FULL")
+        register("Version.RELEASE_OR_PREVIEW_DISPLAY", versionClass, "RELEASE_OR_PREVIEW_DISPLAY")
         register("Version.SECURITY_PATCH", versionClass, "SECURITY_PATCH")
         register("Version.INCREMENTAL", versionClass, "INCREMENTAL")
         register("Version.CODENAME", versionClass, "CODENAME")
@@ -73,9 +76,11 @@ internal class BuildSpoofer(
         register("Version.PREVIEW_SDK_INT", versionClass, "PREVIEW_SDK_INT")
     }
 
+    @Synchronized
     fun apply() {
-        val config = runtime.config
-        val profile = runtime.profile
+        val state = runtime.snapshot
+        val config = state.config
+        val profile = state.profile
 
         if (!config.enabled) {
             restoreOriginals()
@@ -104,6 +109,9 @@ internal class BuildSpoofer(
             set("Version.RELEASE", profile.osRelease)
             set("Version.RELEASE_OR_CODENAME", profile.osRelease)
             set("Version.SDK_INT", profile.sdkInt)
+            set("Version.SDK", profile.sdkInt.toString())
+            set("Version.SDK_INT_FULL", profile.sdkInt * 100_000)
+            set("Version.RELEASE_OR_PREVIEW_DISPLAY", profile.osRelease)
             set("Version.SECURITY_PATCH", profile.securityPatch)
             set("Version.INCREMENTAL", profile.incremental)
             set("Version.CODENAME", "REL")
@@ -129,31 +137,21 @@ internal class BuildSpoofer(
     }
 
     fun restoreOriginals() {
-        slots.values.forEach { slot ->
-            try {
-                access.set(slot.field, slot.original)
-            } catch (error: Throwable) {
-                warnOnce("Failed to restore ${slot.field.name}", error)
-            }
-        }
+        slots.forEach { (name, slot) -> set(name, slot.original) }
     }
 
     private fun restoreGroup(names: Set<String>) {
         names.forEach { name ->
-            slots[name]?.let { slot ->
-                try {
-                    access.set(slot.field, slot.original)
-                } catch (error: Throwable) {
-                    warnOnce("Failed to restore $name", error)
-                }
-            }
+            slots[name]?.let { slot -> set(name, slot.original) }
         }
     }
 
     private fun set(name: String, value: Any?) {
         val slot = slots[name] ?: return
+        if (slot.applied == value) return
         try {
             access.set(slot.field, value)
+            slot.applied = value
         } catch (error: Throwable) {
             warnOnce("Failed to write $name", error)
         }
@@ -170,8 +168,7 @@ internal class BuildSpoofer(
     }
 
     private fun warnOnce(message: String, error: Throwable) {
-        if (warned) return
-        warned = true
+        if (!warnings.add(message)) return
         logger(android.util.Log.WARN, message, error)
     }
 
@@ -352,6 +349,7 @@ internal class BuildSpoofer(
         )
         private val VERSION_FIELDS = setOf(
             "Version.RELEASE", "Version.RELEASE_OR_CODENAME", "Version.SDK_INT",
+            "Version.SDK", "Version.SDK_INT_FULL", "Version.RELEASE_OR_PREVIEW_DISPLAY",
             "Version.SECURITY_PATCH", "Version.INCREMENTAL", "Version.CODENAME",
             "Version.BASE_OS", "Version.PREVIEW_SDK_INT"
         )
