@@ -10,6 +10,8 @@
 - 新品牌图标：Adaptive Icon、圆形图标和 Android 13 单色主题图标。
 - 项目以 GNU GPL v3.0 only 许可证开源。
 - 中英文复数数量文案。
+- README 拆分为中文 / English 双入口，重制全部演示图。
+- 配套检测器拆分为独立开源仓库 BlankPass-TestTarget。
 
 ### Changed
 

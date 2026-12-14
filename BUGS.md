@@ -20,5 +20,7 @@
 | BUG-016 | 中 | 2026-12-14 | Adaptive Icon 放入 anydpi 导致资源链接失败 | `:app:processDebugResources` 报 `resource mipmap/ic_launcher not found` | 将 Adaptive Icon XML 从 `mipmap-anydpi-v26` 移到 `mipmap-anydpi` 后构建 | AAPT2 要求 `<adaptive-icon>` 位于 `v26` 资源目录 | 已修复：恢复到 `mipmap-anydpi-v26`，保留各密度兼容 PNG；构建与 Lint 通过 |
 | BUG-017 | 低 | 2026-12-14 | 英文资源重复声明不可翻译 URL | Lint 报 `Untranslatable`，提示 `settings_coolapk_url/settings_github_url` 在 `values-en` 中被翻译 | 运行 `:app:lintDebug` | URL 已标记 `translatable="false"`，不应再出现在英文资源中 | 已修复：从 `values-en` 删除两个 URL，保留默认资源回退；Lint 告警消失 |
 | BUG-018 | 低 | 2026-12-14 | 发布文档换行转义错误 | `CHANGELOG.md` 与 `RELEASE_NOTES_v1.0.1.md` 中出现了字面量 `` `n ``，导致新增条目没有真正换行 | 补充 GPL-3.0 许可与 release 签名说明后检查发布文档 | 文档替换脚本使用单引号字符串，没有展开 PowerShell 换行转义 | 已修复：改用实际换行并复查所有发布文档；不涉及 App 代码和 APK 行为 |
+| BUG-019 | 低 | 2026-12-14 | 演示 Activity 在 attachBaseContext 读取 Intent 崩溃 | 首次截图中出现 “Blank Pass has stopped” 弹窗，日志为 `intent` 为 null 的 NullPointerException | 启动 Debug DemoMainActivity 生成截图 | `attachBaseContext` 阶段 Intent 尚未注入 | 已修复：不在 attachBaseContext 读取 Intent，改为在 onCreate 中处理语言参数 |
+| BUG-020 | 低 | 2026-12-14 | 演示 Activity 覆盖配置时机错误 | 第二次截图仍出现闪退弹窗，日志为 `getResources() or getAssets() has already been called` | 再次启动 Debug DemoMainActivity | 在 `applyOverrideConfiguration` 前已经读取 Resources | 已修复：改用 `CompositionLocalProvider` 提供本地化 Context/Configuration，并重新截图确认正常 |
 
 > 当前无未修复 BUG。1.0.0 已完成 Xiaomi 13（Android 17 / SDK 37，LSPosed 2.2.1 / API 102）真机 Hook 验收；1.0.1 已完成中英文 UI、作者链接与新图标回归。架构性采集限制仍记录在 README 和 HANDOFF。

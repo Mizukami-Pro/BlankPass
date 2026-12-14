@@ -140,7 +140,7 @@ Remote Preferences 组名：`blank_pass`。
 - `:app:testDebugUnitTest`：5 个测试，0 failures / 0 errors
 - `:app:assembleDebug`：通过
 - `:app:assembleRelease`：通过
-- `:app:lintDebug`：0 errors，12 warnings（版本更新、KTX 建议等非阻塞警告）
+- `:app:lintDebug`：0 errors，16 warnings（版本更新、KTX 建议等非阻塞警告）
 - APK 中已确认存在：
   - `META-INF/xposed/module.prop`
   - `META-INF/xposed/java_init.list`
@@ -159,7 +159,7 @@ Remote Preferences 组名：`blank_pass`。
 
 ### 11.3 专用测试应用
 
-测试工程：`test-target/`
+测试工程：独立仓库 `D:\BlankPass-TestTarget`，GitHub: <https://github.com/Mizukami-Pro/BlankPass-TestTarget>
 
 包名：`com.blankpass.testtarget`
 
@@ -299,7 +299,7 @@ MSA `MdidSdkHelper.InitSdk` 使用动态 `IIdentifier` 代理回调虚拟值；�
 - 设置页底部作者卡片在中文和英文下正常
 - Coolapk 链接可打开系统浏览器
 - 新图标在应用信息页正常显示
-- `:app:lintDebug`：0 errors，13 warnings（非阻塞）
+- `:app:lintDebug`：0 errors，16 warnings（非阻塞）
 
 真机 Xiaomi 13 在本次 UI 更新期间曾断开 ADB；1.0.1 没有修改 Hook 逻辑，Hook 行为沿用 1.0.0 已完成的 Xiaomi 13 真机验收。若设备重新连接，建议再执行一次 Release 冒烟测试。
 
@@ -325,10 +325,11 @@ adb -s <DEVICE_SERIAL> logcat -d -v threadtime | Select-String 'BlankPass|LSPose
 测试应用 APK：
 
 ```powershell
-.\gradlew.bat -p test-target :app:assembleDebug
+cd D:\BlankPass-TestTarget
+.\gradlew.bat :app:assembleDebug
 ```
 
-路径：`test-target/app/build/outputs/apk/debug/app-debug.apk`
+路径：`D:\BlankPass-TestTarget\app\build\outputs\apk\debug\app-debug.apk`
 
 
 ## 16. GitHub 发布状态

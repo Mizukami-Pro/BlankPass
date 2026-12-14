@@ -3,11 +3,7 @@
 .idea/
 build/
 app/build/
-test-target/.gradle/
-test-target/build/
-test-target/app/build/
 local.properties
-test-target/local.properties
 *.iml
 .DS_Store
 

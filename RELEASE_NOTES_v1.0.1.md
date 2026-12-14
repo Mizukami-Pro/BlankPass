@@ -10,6 +10,8 @@
 - 新品牌图标：Adaptive Icon、圆形图标和 Android 13 单色主题图标。
 - 中英文复数数量文案。
 - 以 GNU GPL v3.0 only 许可证开源。
+- README 提供中文 / English 一键切换，并重制全部演示图。
+- 配套检测器独立开源：https://github.com/Mizukami-Pro/BlankPass-TestTarget
 
 ### 修复
 
@@ -21,7 +23,7 @@
 
 - `:app:testDebugUnitTest`：5 个测试通过。
 - `:app:assembleDebug` / `:app:assembleRelease`：通过。
-- `:app:lintDebug`：0 errors，13 warnings。
+- `:app:lintDebug`：0 errors，16 warnings。
 - 中文 / English UI、作者链接和新图标已在 Android 8.1 模拟器验证。
 - Hook 行为沿用 1.0.0 在 Xiaomi 13 / Android 17 / LSPosed 2.2.1 的真机验收。
 - APK 使用专用 release keystore 签名（证书 SHA-256：`554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`）。
@@ -36,6 +38,8 @@
 - New brand icon with adaptive, round, and Android 13 monochrome variants.
 - Localized plural count strings.
 - Released under the GNU GPL v3.0 only license.
+- README now has one-click Chinese/English switching and a refreshed screenshot set.
+- The companion verifier is separately open-sourced at https://github.com/Mizukami-Pro/BlankPass-TestTarget
 
 ### Fixed
 
@@ -47,7 +51,7 @@
 
 - `:app:testDebugUnitTest`: 5 tests passed.
 - `:app:assembleDebug` / `:app:assembleRelease`: passed.
-- `:app:lintDebug`: 0 errors, 13 warnings.
+- `:app:lintDebug`: 0 errors, 16 warnings.
 - Chinese / English UI, author links, and the new icon were verified on an Android 8.1 emulator.
 - Hook behavior carries forward from the 1.0.0 real-device verification on Xiaomi 13 / Android 17 / LSPosed 2.2.1.
 - The APK is signed with a dedicated release keystore (certificate SHA-256: `554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`).
