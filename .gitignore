@@ -18,3 +18,7 @@ dist/*.apk
 # Signing material
 *.jks
 *.keystore
+
+# Release signing material (never commit)
+release-signing/
+*.p12

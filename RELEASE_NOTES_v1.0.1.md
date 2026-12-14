@@ -9,6 +9,7 @@
 - Coolapk 与 GitHub 开发者主页跳转。
 - 新品牌图标：Adaptive Icon、圆形图标和 Android 13 单色主题图标。
 - 中英文复数数量文案。
+- 以 GNU GPL v3.0 only 许可证开源。
 
 ### 修复
 
@@ -23,6 +24,7 @@
 - `:app:lintDebug`：0 errors，13 warnings。
 - 中文 / English UI、作者链接和新图标已在 Android 8.1 模拟器验证。
 - Hook 行为沿用 1.0.0 在 Xiaomi 13 / Android 17 / LSPosed 2.2.1 的真机验收。
+- APK 使用专用 release keystore 签名（证书 SHA-256：`554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`）。
 
 ## English
 
@@ -33,6 +35,7 @@
 - Coolapk and GitHub developer profile links.
 - New brand icon with adaptive, round, and Android 13 monochrome variants.
 - Localized plural count strings.
+- Released under the GNU GPL v3.0 only license.
 
 ### Fixed
 
@@ -47,8 +50,9 @@
 - `:app:lintDebug`: 0 errors, 13 warnings.
 - Chinese / English UI, author links, and the new icon were verified on an Android 8.1 emulator.
 - Hook behavior carries forward from the 1.0.0 real-device verification on Xiaomi 13 / Android 17 / LSPosed 2.2.1.
+- The APK is signed with a dedicated release keystore (certificate SHA-256: `554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`).
 
 ## Asset
 
 - `BlankPass-v1.0.1.apk`
-- SHA-256: `A16098F12BEDD46E5259D8EE399E1B2E3CC6798DDC0B08351D0532AC8C667F02`
+- SHA-256: `8F6E61C700267D3A2E7633C6F7F31D885D6C0BAE29D1D73CBF7A39297F5084D8`

@@ -1,5 +1,7 @@
 # 空白通行证 / Blank Pass
 
+[![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE) [![GitHub release](https://img.shields.io/github/v/release/Mizukami-Pro/BlankPass)](https://github.com/Mizukami-Pro/BlankPass/releases/latest)
+
 “空白通行证”是一个现代 LSPosed / LibXposed 模块，为作用域应用提供稳定、相互一致的虚拟设备身份。应用读取 Android ID、UDID/IMEI、OAID、机型、系统版本或设备指纹时，模块返回预置的虚拟值，而不是真实设备信息。
 
 应用名会随系统语言自动切换为“空白通行证”或“Blank Pass”。
@@ -38,7 +40,7 @@
 
 ## 安装
 
-1. 安装 `dist/BlankPass-v1.0.1.apk`。
+1. 从 [GitHub Releases](https://github.com/Mizukami-Pro/BlankPass/releases/latest) 下载并安装 `BlankPass-v1.0.1.apk`。
 2. 打开 LSPosed 管理器，在模块列表中启用“空白通行证 / Blank Pass”。
 3. 打开模块，等待首页显示 LSPosed 已连接。
 4. 在“应用”页搜索应用并打开保护开关，或者直接在 LSPosed 管理器中把目标应用加入模块作用域。
@@ -101,7 +103,7 @@
 
 - Debug：`app/build/outputs/apk/debug/app-debug.apk`
 - Release：`app/build/outputs/apk/release/app-release.apk`
-- Release 当前使用本机 debug keystore 签名，便于本地安装验收；正式公开分发前应替换为自有 release keystore。
+- 公共 Release 使用本地 `release-signing/keystore.properties` 指定的专用 release keystore 签名。该目录已加入 `.gitignore`，发布前必须备份；后续版本必须沿用同一密钥。
 
 ## 项目结构
 
@@ -144,26 +146,23 @@ docs/screenshots/   # README 截图
 - Java `SystemProperties` 的机型、版本、SDK、指纹
 - 身份实时重新生成与字段开关回读
 
-## 交付文件
+## 发布文件
 
-- APK：`dist/BlankPass-v1.0.1.apk`
+- GitHub Releases：<https://github.com/Mizukami-Pro/BlankPass/releases/latest>
+- APK：`BlankPass-v1.0.1.apk`
 - 版本：`1.0.1 (2)`
 - 大小：`9719630` bytes
-- SHA-256：`A16098F12BEDD46E5259D8EE399E1B2E3CC6798DDC0B08351D0532AC8C667F02`
-- 校验文件：`dist/SHA256.txt`
+- SHA-256：`8F6E61C700267D3A2E7633C6F7F31D885D6C0BAE29D1D73CBF7A39297F5084D8`
+- 签名证书 SHA-256：`554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`
+- 校验文件：`SHA256.txt`（随 Release 上传）
 
 ## GitHub Release
 
-建议发布标签：`v1.0.1`
+- 标签：`v1.0.1`
+- Release 文案：[RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md)
+- 发布资产：`BlankPass-v1.0.1.apk`、`SHA256.txt`
 
-Release 文案可直接使用 [RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md)。
-
-建议上传资产：
-
-- `dist/BlankPass-v1.0.1.apk`
-- `dist/SHA256.txt`
-
-`dist/BlankPass-v1.0.0.apk` 仅保留为上一版本地归档，不建议作为新 Release 资产上传。
+`dist/BlankPass-v1.0.0.apk` 仅保留为本地版本归档，不随新 Release 上传。
 
 ## 当前验证状态
 
@@ -183,3 +182,11 @@ Release 文案可直接使用 [RELEASE_NOTES_v1.0.1.md](RELEASE_NOTES_v1.0.1.md)
   - 英文首页、Apps、Settings 和作者卡片正常
   - Coolapk / GitHub 链接可打开系统浏览器
   - 新图标在应用信息页正常显示
+
+## 许可证
+
+Copyright (C) 2026 水上优择
+
+本项目采用 **GNU General Public License v3.0 only（GPL-3.0-only）**。你可以依据 GPL-3.0 使用、修改和分发本项目；分发修改版本时必须提供对应源代码并保留相同许可证。完整条款见 [LICENSE](LICENSE)。第三方组件继续适用其各自许可证，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+This project is licensed under the **GNU General Public License v3.0 only (GPL-3.0-only)**. See [LICENSE](LICENSE) for the full text. Third-party components remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

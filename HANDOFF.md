@@ -217,10 +217,10 @@ Release APK 已在设备安装并完成以下验收：
 - APK：`dist/BlankPass-v1.0.1.apk`
 - 版本：`1.0.1 (2)`
 - 大小：`9719630` bytes
-- SHA-256：`A16098F12BEDD46E5259D8EE399E1B2E3CC6798DDC0B08351D0532AC8C667F02`
+- SHA-256：`8F6E61C700267D3A2E7633C6F7F31D885D6C0BAE29D1D73CBF7A39297F5084D8`
 - 校验文件：`dist/SHA256.txt`
 - 旧版本：`dist/BlankPass-v1.0.0.apk` 仅作本地归档
-- Release 当前使用本机 debug keystore，便于本地安装；正式分发前应替换签名。
+- 公共 Release 使用专用 release keystore 签名；密钥和配置位于 `release-signing/`，已排除在 Git 之外，发布者必须另行备份。
 
 ## 12. 当前实现要点与兼容性
 
@@ -257,7 +257,7 @@ MSA `MdidSdkHelper.InitSdk` 使用动态 `IIdentifier` 代理回调虚拟值；�
 - 完全私有、纯 Native 或 Binder 直连的 OAID 实现可能绕过 Java 层适配。
 - 应用直接调用 NDK `__system_property_get()`、读取底层文件或服务端下发身份时，不能保证覆盖。
 - 修改 `SDK_INT` 可能影响目标应用的兼容判断；生成器只选择不高于真实设备的虚拟 SDK。
-- Release 当前使用 debug keystore；正式分发前必须替换为自有 release keystore。
+- 公共 Release 使用专用 release keystore；密钥和配置位于 `release-signing/`，必须离线备份且不得提交。
 - 模块 APK 更新后建议重启目标应用；字段开关和身份重新生成通常可实时生效。
 
 ## 14. 1.0.1 界面、语言与图标更新
@@ -331,26 +331,13 @@ adb -s <DEVICE_SERIAL> logcat -d -v threadtime | Select-String 'BlankPass|LSPose
 路径：`test-target/app/build/outputs/apk/debug/app-debug.apk`
 
 
-## 16. GitHub 发布准备状态
+## 16. GitHub 发布状态
 
-- 已在工作区初始化 Git 仓库，分支：`main`
-- 已提交：`release: v1.0.1`
-- 已创建标签：`v1.0.1`
-- 当前提交：`b44c7bd`
-- 仓库内未提交 APK；Release 资产在 `dist/` 和 `artifacts/github-release-v1.0.1/`
-- Release 文案：`RELEASE_NOTES_v1.0.1.md`
-- 当前未配置 GitHub remote，且本机没有 `gh` CLI
-- 执行 GitHub API / `git ls-remote` 时网络连接失败；需要在网络恢复后配置远程仓库并推送
-
-推送示例：
-
-```powershell
-git remote add origin https://github.com/Mizukami-Pro/BlankPass.git
-git push -u origin main
-git push origin v1.0.1
-```
-
-随后在 GitHub Releases 选择 `v1.0.1`，粘贴 `RELEASE_NOTES_v1.0.1.md`，上传：
-
-- `dist/BlankPass-v1.0.1.apk`
-- `dist/SHA256.txt`
+- 仓库：<https://github.com/Mizukami-Pro/BlankPass>
+- 分支：`main`
+- 许可证：GPL-3.0-only，完整文本见 `LICENSE`
+- 标签：`v1.0.1`
+- Release：<https://github.com/Mizukami-Pro/BlankPass/releases/latest>
+- Release 资产：`BlankPass-v1.0.1.apk`、`SHA256.txt`
+- 签名：专用 release keystore，证书 SHA-256 为 `554d3b08567799f947ddda0904e9417624a2dc23290d5e6513636dcabc62a28e`
+- 私钥和 `keystore.properties` 位于 `release-signing/`，已排除在 Git 之外，必须离线备份且不得公开

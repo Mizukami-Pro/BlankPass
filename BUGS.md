@@ -19,5 +19,6 @@
 | BUG-015 | 低 | 2026-12-14 | Lint 报 HiddenApiBypass 最低 API 错误 | `addHiddenApiExemptions` 被 lint 标记为要求 API 28，而工程 minSdk 为 26 | 运行 `:app:lintDebug` | Hidden API 限制从 Android 9（API 28）开始，旧系统无需调用豁免 API | 已修复：仅在 `SDK_INT >= P` 时调用，API 26/27 返回无需豁免状态；lint 变为 0 errors |
 | BUG-016 | 中 | 2026-12-14 | Adaptive Icon 放入 anydpi 导致资源链接失败 | `:app:processDebugResources` 报 `resource mipmap/ic_launcher not found` | 将 Adaptive Icon XML 从 `mipmap-anydpi-v26` 移到 `mipmap-anydpi` 后构建 | AAPT2 要求 `<adaptive-icon>` 位于 `v26` 资源目录 | 已修复：恢复到 `mipmap-anydpi-v26`，保留各密度兼容 PNG；构建与 Lint 通过 |
 | BUG-017 | 低 | 2026-12-14 | 英文资源重复声明不可翻译 URL | Lint 报 `Untranslatable`，提示 `settings_coolapk_url/settings_github_url` 在 `values-en` 中被翻译 | 运行 `:app:lintDebug` | URL 已标记 `translatable="false"`，不应再出现在英文资源中 | 已修复：从 `values-en` 删除两个 URL，保留默认资源回退；Lint 告警消失 |
+| BUG-018 | 低 | 2026-12-14 | 发布文档换行转义错误 | `CHANGELOG.md` 与 `RELEASE_NOTES_v1.0.1.md` 中出现了字面量 `` `n ``，导致新增条目没有真正换行 | 补充 GPL-3.0 许可与 release 签名说明后检查发布文档 | 文档替换脚本使用单引号字符串，没有展开 PowerShell 换行转义 | 已修复：改用实际换行并复查所有发布文档；不涉及 App 代码和 APK 行为 |
 
 > 当前无未修复 BUG。1.0.0 已完成 Xiaomi 13（Android 17 / SDK 37，LSPosed 2.2.1 / API 102）真机 Hook 验收；1.0.1 已完成中英文 UI、作者链接与新图标回归。架构性采集限制仍记录在 README 和 HANDOFF。

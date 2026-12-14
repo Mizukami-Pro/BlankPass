@@ -8,6 +8,7 @@
 - 设置页作者卡片：水上优择。
 - Coolapk 与 GitHub 开发者主页跳转。
 - 新品牌图标：Adaptive Icon、圆形图标和 Android 13 单色主题图标。
+- 项目以 GNU GPL v3.0 only 许可证开源。
 - 中英文复数数量文案。
 
 ### Changed
@@ -15,6 +16,7 @@
 - `app_name` 在英文环境显示为 “Blank Pass”。
 - 应用内错误消息、设置页、身份详情和 LSPosed 状态全部迁移到字符串资源。
 - Release 版本更新为 `1.0.1 (2)`。
+- 公共 Release 改用专用 release keystore 签名。
 
 ### Fixed
 
